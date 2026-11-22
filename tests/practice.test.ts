@@ -142,3 +142,21 @@ describe('demoSteps', () => {
     expect(demoSteps(mk('F U2 F\''))).toEqual(parseAlgorithm("F U2 F'"));
   });
 });
+
+describe('PracticeSession.position', () => {
+  it('is the index of the expected move in the expanded sequence (null when finished)', () => {
+    const s = session("R U2 R'", { repeticoes: 2 });
+    expect(s.position).toBe(0);
+    s.feed(mv('R'));
+    expect(s.position).toBe(1);
+    s.feed(mv('U')); // meio giro pela metade: continua no U2
+    expect(s.position).toBe(1);
+    s.feed(mv('U'));
+    expect(s.position).toBe(2);
+    s.feed(mv('F')); // errado: não avança
+    expect(s.position).toBe(2);
+    s.undo();
+    for (const m of parseAlgorithm("R' R U2 R'")) s.feed(m);
+    expect(s.position).toBeNull();
+  });
+});

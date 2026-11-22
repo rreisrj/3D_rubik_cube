@@ -52,6 +52,11 @@ export class PracticeSession {
     return { face: m.face, turns: this.cur.part as 1 | 2 | 3 };
   }
 
+  /** Índice (na sequência expandida, com repetições) do movimento esperado; null ao terminar. */
+  get position(): number | null {
+    return this.cur.idx < this.moves.length ? this.cur.idx : null;
+  }
+
   feed(m: Move): Feedback {
     const target = this.moves[this.cur.idx];
     const next = target ? this.advance(target, m) : null;

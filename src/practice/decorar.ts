@@ -27,6 +27,9 @@ export const BOX_INTERVAL_MS: Record<1 | 2 | 3, number> = {
   3: 24 * 3600_000,
 };
 
+/** Estágio de treino de uma caixa: 1 notação, 2 nome, 3 de memória. */
+export const stageOf = (box: 1 | 2 | 3): Stage => STAGES[box];
+
 const fresh = (id: string): Card => ({ id, box: 1, hits: 0, misses: 0, lastSeen: 0 });
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
