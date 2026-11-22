@@ -54,11 +54,24 @@ describe('predicates', () => {
     expect(PREDICATES.lastCrossFormed(after('F'))).toBe(false);
   });
 
-  it('second layer is false when only a middle edge is disturbed, first layer intact', () => {
-    // the sexy move pulls the FR edge and the DFR corner out of their slots
-    const s = after("R U R' U'");
+  it('second layer needs the middle edges: first layer intact, a middle edge moved', () => {
+    // F2L-style insertion alg: leaves the D layer solved but moves middle-layer edges
+    const s = after("U R U' R' U' F' U F");
+    expect(PREDICATES.firstLayerSolved(s)).toBe(true);
     expect(PREDICATES.secondLayerSolved(s)).toBe(false);
-    expect(PREDICATES.firstLayerSolved(s)).toBe(false); // DFR corner left its slot
+  });
+
+  it('first layer needs the D corners: first cross intact, a D corner moved', () => {
+    // the sexy move restores the D edges but takes the DFR corner out of its slot
+    const s = after("R U R' U'");
+    expect(PREDICATES.firstCrossSolved(s)).toBe(true);
+    expect(PREDICATES.firstLayerSolved(s)).toBe(false);
+  });
+
+  it('after D: U-layer pieces are untouched', () => {
+    const s = after('D');
+    expect(PREDICATES.lastCrossAligned(s)).toBe(true);
+    expect(PREDICATES.lastCornersPositioned(s)).toBe(true);
   });
 
   it('last corners positioned ignores corner orientation', () => {
