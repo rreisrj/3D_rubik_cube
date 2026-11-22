@@ -18,10 +18,10 @@ const STAGES: Record<1 | 2 | 3, Stage> = { 1: 'notacao', 2: 'nome', 3: 'memoria'
 
 /**
  * Intervalo de revisão por caixa (ms). Um cartão fica "atrasado" na proporção
- * (now - lastSeen) / intervalo; `next` escolhe o mais atrasado. Assim a caixa 1 volta com
+ * max(0, now - lastSeen) / intervalo; `next` escolhe o mais atrasado. Assim a caixa 1 volta com
  * mais frequência que a 2, e a 2 mais que a 3, sem aleatoriedade (testável).
  */
-const INTERVAL_MS: Record<1 | 2 | 3, number> = {
+export const BOX_INTERVAL_MS: Record<1 | 2 | 3, number> = {
   1: 30_000,
   2: 10 * 60_000,
   3: 24 * 3600_000,
@@ -42,6 +42,10 @@ function sanitize(raw: unknown): Card | null {
   return { id: r.id, box: r.box, hits: r.hits, misses: r.misses, lastSeen: r.lastSeen };
 }
 
+function assertNow(now: number): void {
+  if (typeof now !== 'number' || !Number.isFinite(now)) throw new Error('Decorar: "now" deve ser um número finito (ms desde a época)');
+}
+
 function defaultStorage(): Storage | undefined {
   try {
     return (globalThis as { localStorage?: Storage }).localStorage ?? undefined; // o acesso pode lançar (modo privado)
@@ -54,6 +58,12 @@ function defaultStorage(): Storage | undefined {
  * Repetição espaçada de 3 caixas. Estágio pela caixa: 1 notação, 2 nome, 3 de memória.
  * Persistência em `STORAGE_KEY` como `{version, cards}`; qualquer falha de leitura/escrita
  * (ausente, lança, JSON ruim, versão errada) cai para memória/cartões novos sem lançar.
+ * CONTRATO DE RELÓGIO: `now` deve ser milissegundos reais (Date.now()); `next`/`answer` lançam Error se
+ * `now` não for finito. `lastSeen === 0` significa "nunca visto" (esquema guardado; não mudar), então
+ * um relógio sintético que passe 0 se confunde com isso. Relógio que volta (now < lastSeen) conta como "visto agora".
+ * Novos (nunca vistos) são introduzidos antes de um cartão errado voltar, por escolha; esgotado o pool de novos,
+ * o errado volta assim que seus 30 s vencem.
+ * O storage é lido uma única vez no construtor; duas instâncias vivas sobre o mesmo storage são last-writer-wins.
  * Cartões de ids que saíram da lista ficam guardados (não são apagados ao gravar).
  */
 export class Decorar {
@@ -101,11 +111,12 @@ export class Decorar {
    * Lança Error se a lista de ids está vazia. Não altera estado (chamar duas vezes dá o mesmo).
    */
   next(now: number): { card: Card; stage: Stage } {
+    assertNow(now);
     let best: Card | undefined;
     let bestScore = -Infinity;
     for (const id of this.ids) {
       const c = this.store.get(id)!;
-      const score = (now - c.lastSeen) / INTERVAL_MS[c.box];
+      const score = Math.max(0, now - c.lastSeen) / BOX_INTERVAL_MS[c.box];
       if (best === undefined || score > bestScore || (score === bestScore && c.box < best.box)) {
         best = c;
         bestScore = score;
@@ -117,6 +128,7 @@ export class Decorar {
 
   /** Acertou: caixa+1 (máx 3) e hits+1. Errou: volta à caixa 1 e misses+1. Id desconhecido é ignorado. */
   answer(id: string, correct: boolean, now: number): void {
+    assertNow(now);
     const c = this.ids.includes(id) ? this.store.get(id) : undefined;
     if (!c) return;
     if (correct) {
