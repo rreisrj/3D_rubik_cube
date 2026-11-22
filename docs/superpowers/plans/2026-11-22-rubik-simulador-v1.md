@@ -133,7 +133,7 @@ tests/*.test.ts           um arquivo por módulo em src/cube, methods, practice
 - Create: `src/cube/predicates.ts`, `tests/predicates.test.ts`
 
 **Interfaces:**
-- Produces: funções `(s: CubeState) => boolean`:
+- Produces: `export type PredicateId = 'firstCrossSolved'|'firstLayerSolved'|'secondLayerSolved'|'lastCrossFormed'|'lastCrossAligned'|'lastCornersPositioned'|'solvedState'` e `export const PREDICATES: Record<PredicateId, (s: CubeState) => boolean>`, além de funções `(s: CubeState) => boolean` exportadas individualmente:
   `firstCrossSolved`, `firstLayerSolved`, `secondLayerSolved`, `lastCrossFormed`, `lastCrossAligned`, `lastCornersPositioned`, `solvedState` (= `isSolved`). Todas assumem a 1ª camada em D. "Resolvido" para cruz/camadas significa peça no lugar certo e orientada, comparando com o estado resolvido (posição e rotação).
 
 - [ ] **Step 1:** Testes: no cubo resolvido todas retornam `true`; após `U` (só gira topo) `firstLayerSolved` e `secondLayerSolved` continuam `true` e `lastCrossAligned` vira `false`; após `D` `firstCrossSolved` é `false`; após `R` as de camadas inferiores são `false`; `lastCrossFormed` é `true` após `U` e `false` após `F`.
@@ -162,6 +162,9 @@ tests/*.test.ts           um arquivo por módulo em src/cube, methods, practice
     onMoveDone: (m: Move) => void
     setSpeed(ms: number): void
     resize(): void
+    readonly canvas: HTMLCanvasElement
+    pick(clientX: number, clientY: number): { face: Face; pos: Vec3; worldNormal: Vec3 } | null // adesivo sob o ponteiro
+    setOrbitEnabled(enabled: boolean): void // Task 6 desliga a órbita durante um arrasto de camada
   }
   ```
 
