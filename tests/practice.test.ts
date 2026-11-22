@@ -121,6 +121,19 @@ describe('PracticeSession', () => {
   });
 });
 
+describe('PracticeSession final-state mismatch', () => {
+  it('a last move whose final state differs is wrong, counts an error and does not advance', () => {
+    const s = session('R U');
+    (s as unknown as { finalState: unknown }).finalState = createSolved(); // força divergência
+    expect(s.feed(mv('R'))).toBe('ok');
+    expect(s.feed(mv('U'))).toBe('wrong');
+    expect(s.errors).toBe(1);
+    expect(s.expected).toEqual(mv('U'));
+    s.undo(); // desfaz o U errado: o prefixo (R) continua
+    expect(s.expected).toEqual(mv('U'));
+  });
+});
+
 describe('demoSteps', () => {
   it('repeats the algorithm repeticoes times', () => {
     expect(demoSteps(mk("R U R' U'", { repeticoes: 3 }))).toEqual(

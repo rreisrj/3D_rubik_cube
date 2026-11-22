@@ -25,6 +25,9 @@ type LogEntry = Cursor | null;
  *  - Ao esgotar a lista, o estado final é comparado ao esperado com `statesEqual`.
  *  - `wrong` não avança, conta em `errors` e não entra no cursor; `undo()` desfaz o último
  *    movimento enviado (errado ou certo), sem corromper o prefixo. `errors` nunca diminui.
+ *  - Contrato para a UI: em `wrong` o chamador deve desfazer esse movimento no cubo real e chamar
+ *    `undo()` UMA vez por movimento errado revertido (o histórico guarda cada `wrong`); o mesmo vale
+ *    para qualquer movimento que o usuário desfaça no cubo, certo ou errado.
  *  - Depois de `done`, novos movimentos são `wrong` (e contam erro) até um `undo()`.
  */
 export class PracticeSession {
@@ -52,15 +55,16 @@ export class PracticeSession {
   feed(m: Move): Feedback {
     const target = this.moves[this.cur.idx];
     const next = target ? this.advance(target, m) : null;
-    if (!next) {
+    // Ao esgotar a lista, o estado final também tem que bater (senão conta como erro, sem avançar).
+    const finished = next !== null && next.idx >= this.moves.length;
+    if (!next || (finished && !statesEqual(next.state, this.finalState))) {
       this.errors++;
       this.log.push(null);
       return 'wrong';
     }
     this.log.push(this.cur);
     this.cur = next;
-    if (this.cur.idx < this.moves.length) return 'ok';
-    return statesEqual(this.cur.state, this.finalState) ? 'done' : 'wrong';
+    return finished ? 'done' : 'ok';
   }
 
   undo(): void {

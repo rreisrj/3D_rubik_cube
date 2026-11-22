@@ -66,9 +66,9 @@ export const FACIL: MethodDef = {
     {
       id: 'cruz-amarela',
       titulo: 'Cruz amarela',
-      objetivo: 'Formar uma cruz amarela em cima (só o amarelo das arestas virado para cima).',
+      objetivo: 'Formar uma cruz amarela em cima (só o amarelo das quatro arestas virado para cima).',
       dica:
-        'Olhe o amarelo em cima: pode ser um ponto, um L ou uma linha. Com a linha, deixe-a deitada (esquerda a direita); com o L, deixe-o nas posições de trás e esquerda. Aplique o algoritmo; com o ponto, pode ser preciso aplicá-lo mais de uma vez.',
+        'Olhe só as arestas amarelas de cima: pode ser um ponto (nenhuma), um L, uma linha ou a cruz. Linha: deixe-a deitada (da esquerda para a direita) e aplique o algoritmo: a cruz se forma. L: gire a camada de cima até o amarelo ficar nas arestas de trás e da esquerda e aplique o algoritmo: vira uma linha deitada; aplique de novo para formar a cruz. Ponto: aplique o algoritmo uma vez para virar um L e siga como no L. Em nenhum caso passa de três aplicações.',
       verificador: 'lastCrossFormed',
       algoritmos: [
         {
@@ -84,9 +84,9 @@ export const FACIL: MethodDef = {
     {
       id: 'alinhar-cruz',
       titulo: 'Alinhar a cruz',
-      objetivo: 'Girar a cruz amarela para que cada aresta combine com o centro da sua lateral.',
+      objetivo: 'Colocar cada aresta amarela ao lado do centro da sua cor, nas quatro laterais.',
       dica:
-        'Gire a camada de cima até pelo menos duas arestas combinarem com os centros. Com duas vizinhas certas, deixe-as atrás e à esquerda; com duas opostas, deixe uma na frente. Aplique o algoritmo e repita se faltar.',
+        'Gire a camada de cima até o maior número possível de arestas combinar com o centro da lateral (se as quatro combinarem, está pronto). Se duas vizinhas combinarem, gire o cubo inteiro (sem mexer em camadas) até elas ficarem atrás e à direita e aplique o algoritmo: as quatro ficam certas. Se duas opostas combinarem (frente e trás, ou esquerda e direita), ou se só uma combinar, aplique o algoritmo uma vez e confira de novo. Não passa de duas aplicações; sempre termine conferindo se as quatro combinam.',
       verificador: 'lastCrossAligned',
       algoritmos: [
         {
@@ -104,7 +104,7 @@ export const FACIL: MethodDef = {
       titulo: 'Posicionar os cantos',
       objetivo: 'Colocar os quatro cantos amarelos nos lugares certos, mesmo que girados.',
       dica:
-        'Procure um canto amarelo que já esteja no lugar certo (suas três cores combinam com os três centros vizinhos) e leve-o para cima, na frente à direita. Aplique o algoritmo até todos ficarem no lugar. Se nenhum estiver, aplique uma vez e olhe de novo.',
+        'Procure um canto amarelo que já esteja no lugar certo: as três cores dele combinam com os três centros em volta, mesmo que o amarelo não esteja para cima. Gire o cubo inteiro (sem mexer em camadas) até esse canto ficar em cima, na frente à direita, e aplique o algoritmo. Se ainda faltar, procure de novo um canto certo e repita. Se nenhum canto estiver no lugar, aplique o algoritmo uma vez em qualquer posição e procure outra vez. Em poucas aplicações os quatro ficam no lugar.',
       verificador: 'lastCornersPositioned',
       algoritmos: [
         {
