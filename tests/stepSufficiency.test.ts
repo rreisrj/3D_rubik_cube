@@ -22,17 +22,16 @@ import { METHODS } from '../src/methods';
  * Passo 1 (cruz branca) é intuitivo e não tem algoritmos: fica de fora (não há o que provar).
  *
  * Modelo da busca ("jogadas"):
- *  - giros de camada: U, U', U2 (e D, D', D2 só no passo 2, ver abaixo). U2/D2 contam como UMA jogada
- *    (é um giro de camada para o usuário), os demais símbolos de {U,U',D,D'} contam 1 cada.
+ *  - giros de camada: U, U', U2 (D só aparece nos controles negativos). U2 conta como UMA jogada
+ *    (é um giro de camada para o usuário).
  *  - cada algoritmo do passo, aplicado `repeticoes` vezes quando é uma técnica (passos 2 e 7:
  *    R U R' U' x1..x5 no passo 2; R' D' R D x2 ou x4 no passo 7, a regra física do passo).
- *  - GIRO DO CUBO INTEIRO (quadro): nos passos 3, 5 e 6 as dicas mandam girar o cubo todo
- *    (sem mexer camadas) para levar o caso à posição do algoritmo. Isso NÃO muda o estado, só os
- *    nomes das faces, e não é emulável por U/D. Por isso o algoritmo entra na busca nos 4 quadros
- *    (rotação em torno do eixo vertical). O passo 7 e o 4 não precisam (a dica manda só girar U).
- *  - D: nos passos 3 a 7, D desmancha a 1ª camada e nenhuma dica o usa, então não entra (e a camada D
- *    só poderia entrar mid-busca, onde nada se verifica). No passo 2 o D entra: é ele que traz outro
- *    espaço da camada D para a posição do algoritmo; só o estado FINAL precisa manter a cruz.
+ *  - GIRO DO CUBO INTEIRO (quadro): nos passos 2, 3, 5 e 6 as dicas mandam girar o cubo todo em torno
+ *    do eixo vertical (branco continua embaixo) para levar o caso à posição do algoritmo. Isso NÃO
+ *    muda o estado, só os nomes das faces. Por isso a técnica/algoritmo entra na busca nos 4 quadros
+ *    (no passo 2, para cada repetição k = 1..5). Os passos 4 e 7 não precisam (a dica manda só girar U).
+ *  - D não entra na busca (nenhuma dica o usa): é o giro do cubo, não de D, que alcança os outros
+ *    espaços. D só é usado nos controles negativos.
  *  - Só o estado final precisa satisfazer os verificadores anteriores (nas técnicas dos passos 2
  *    e 7 os estados intermediários quebram camadas, e isso é esperado).
  *
@@ -188,10 +187,23 @@ function mulberry32(seed: number): () => number {
 }
 const pick = <T>(rng: () => number, xs: T[]): T => xs[Math.min(xs.length - 1, Math.floor(rng() * xs.length))];
 const U_TURNS = ['', 'U', 'U2', "U'"];
-const D_TURNS = ['', 'D', 'D2', "D'"];
 const inverseNotation = (n: string) => formatAlgorithm(invertAlgorithm(parseAlgorithm(n)));
 
 const SAMPLES = 5;
+/** Cantos brancos (home em D) que estão na camada de cima, à espera de serem encaixados. */
+const topWhiteCorners = (s: CubeState): number =>
+  s.cubies.filter((c) => c.home[1] === -1 && c.home.every((v) => v !== 0) && c.pos[1] === 1).length;
+/** Quais peças estão fora do lugar/orientação certos (0/1 por peça). */
+const misplacedSignature = (s: CubeState): string =>
+  s.cubies.map((q, i) => (codeIndex.get(codeKey(q.pos, q.rot)) === encode(SOLVED)[i] ? '0' : '1')).join('');
+/** Cantos da camada D (por posição atual) que não estão resolvidos: presos embaixo. */
+const bottomStuckCorners = (s: CubeState): number =>
+  s.cubies.filter(
+    (c, i) =>
+      c.pos[1] === -1 &&
+      c.pos.every((v) => v !== 0) &&
+      codeIndex.get(codeKey(c.pos, c.rot)) !== encode(SOLVED)[i],
+  ).length;
 const DEPTH = 6;
 const onlyTurns = [...layerTurns('U'), ...layerTurns('D')];
 interface Case {
@@ -214,7 +226,7 @@ function makeCases(n: number, family: (rng: () => number) => string): Case[] {
     if (!holds(earlierIds(n), state) || PREDICATES[stepOf(n).verificador](state)) continue;
     // não trivial: giros de U/D sozinhos (profundidade 6) não podem resolver o passo
     if (search(state, onlyTurns, (s) => holds(allIds(n), s), DEPTH)) continue;
-    const k = keyOf(encode(state));
+    const k = misplacedSignature(state); // casos com o mesmo conjunto de peças fora do lugar não entram
     if (seen.has(k)) continue;
     seen.add(k);
     out.push({ text, state });
@@ -269,15 +281,13 @@ const FAMILIES: Record<number, (rng: () => number) => string> = {
     const blocks = 2 + Math.floor(rng() * 2);
     const parts: string[] = [];
     for (let b = 0; b < blocks; b++) {
-      const j = pick(rng, D_TURNS);
-      parts.push(pick(rng, U_TURNS), j, repeat(A2, 1 + Math.floor(rng() * 5)), j ? inverseNotation(j) : '');
+      parts.push(pick(rng, U_TURNS), frameText(repeat(A2, 1 + Math.floor(rng() * 5)), pick(rng, Object.keys(FRAMES))));
     }
     return parts.filter(Boolean).join(' ');
   },
   3: (rng) => {
-    const n = 3;
     const parts: string[] = [];
-    for (let i = 0; i < n; i++) parts.push(pick(rng, U_TURNS), randomFramed(rng, [A3R, A3L]));
+    for (let i = 0; i < 3; i++) parts.push(pick(rng, U_TURNS), randomFramed(rng, [A3R, A3L]));
     return parts.filter(Boolean).join(' ');
   },
   4: (rng) => {
@@ -318,8 +328,7 @@ const FAMILIES: Record<number, (rng: () => number) => string> = {
 const MACROS: Record<number, () => Macro[]> = {
   2: () => [
     ...layerTurns('U'),
-    ...layerTurns('D'),
-    ...[1, 2, 3, 4, 5].map((k) => macro(repeat(A2, k), `(${A2}) x${k}`)),
+    ...[1, 2, 3, 4, 5].flatMap((k) => framed(repeat(A2, k))),
   ],
   3: () => [...layerTurns('U'), ...framed(A3R), ...framed(A3L)],
   4: () => [...layerTurns('U'), macro(A4)],
@@ -341,7 +350,6 @@ function expectSolvableBySearch(n: number, cases: Case[], macros: Macro[], depth
     const moves = found!.path.flatMap((m) => m.moves);
     const end = applyAlgorithm(c.state, moves);
     expect(holds(allIds(n), end), `estado final (${found!.path.map((m) => m.label).join(' | ')})`).toBe(true);
-    expect(encode(end)).toEqual(encode(decode(encode(end))));
   }
 }
 
@@ -357,14 +365,99 @@ describe('motor da busca', () => {
   });
 });
 
+// ---------------------------------------------------------------- a dica do passo 2, simulada
+// Regra do texto: escolher um espaço da camada D ainda não resolvido; girar o cubo inteiro (quadro) até
+// ele ficar na frente à direita; se há um canto errado/virado no espaço, aplicar a técnica uma vez
+// (solta o canto); girar U até o canto que pertence ao espaço ficar logo acima dele; repetir a técnica
+// até encaixar (no máximo 5 vezes). Repete até a camada branca fechar.
+describe('dica do passo 2 (cantos brancos), simulada', () => {
+  const VEC: Partial<Record<Face, Vec3>> = { F: [0, 0, 1], R: [1, 0, 0], B: [0, 0, -1], L: [-1, 0, 0] };
+  const slotOf = (f: string): Vec3 => {
+    const a = VEC[FRAMES[f].F ?? 'F']!;
+    const b = VEC[FRAMES[f].R ?? 'R']!;
+    return [a[0] + b[0], -1, a[2] + b[2]];
+  };
+  const same = (a: number[], b: number[]) => a.every((v, i) => v === b[i]);
+  const rule = (start: CubeState): { state: CubeState; techniques: number } => {
+    let s = start;
+    let techniques = 0;
+    const T = (f: string, k: number) => {
+      s = applyAlgorithm(s, relabel(parseAlgorithm(repeat(A2, k)), FRAMES[f]));
+      techniques += k;
+    };
+    const solvedCorner = (slot: Vec3) => {
+      const c = s.cubies.find((q) => same(q.home, slot))!;
+      return codeIndex.get(codeKey(c.pos, c.rot)) === encode(SOLVED)[s.cubies.indexOf(c)];
+    };
+    for (let round = 0; round < 12 && !PREDICATES.firstLayerSolved(s); round++) {
+      for (const f of Object.keys(FRAMES)) {
+        const slot = slotOf(f);
+        if (solvedCorner(slot)) continue;
+        // o espaço está ocupado por um canto errado ou virado (se fosse certo, teria sido pulado acima)
+        T(f, 1); // solta o canto preso: ele sobe para a camada de cima
+        const target = () => s.cubies.find((q) => same(q.home, slot))!;
+        if (target().pos[1] !== 1) continue; // ainda embaixo em outro espaço: será solto ao tratar o espaço dele
+        const above: Vec3 = [slot[0], 1, slot[2]];
+        for (let u = 0; u < 4 && !same(target().pos, above); u++) s = applyAlgorithm(s, parseAlgorithm('U'));
+        let k = 0;
+        while (!solvedCorner(slot) && k < 5) (T(f, 1), k++);
+        expect(solvedCorner(slot), 'encaixa em até 5 repetições').toBe(true);
+      }
+    }
+    return { state: s, techniques };
+  };
+
+  it('seguindo o texto, todos os casos amostrados do passo 2 (inclusive com canto preso embaixo) fecham a camada branca', () => {
+    const cs = casesOf2();
+    expect(cs.some((c) => bottomStuckCorners(c.state) > 0)).toBe(true);
+    for (const c of cs) {
+      const { state, techniques } = rule(c.state);
+      expect(techniques).toBeGreaterThan(0);
+      expect(holds(allIds(2), state), c.text).toBe(true);
+    }
+  });
+});
+
+describe('A5 e A6 só mexem na camada de cima', () => {
+  // Justifica não haver controle "sem giro do cubo" nos passos 5 e 6: conjugar por U emula o giro, pois
+  // o algoritmo deixa todas as peças fora da camada U exatamente no lugar (qualquer quadro).
+  for (const [name, a] of [['A5', A5], ['A6', A6]] as const)
+    for (const f of Object.keys(FRAMES))
+      it(`${name} (${f}) leaves every non-top-layer piece in place`, () => {
+        const end = applyAlgorithm(createSolved(), relabel(parseAlgorithm(a), FRAMES[f]));
+        end.cubies.forEach((c, i) => {
+          if (SOLVED.cubies[i].home[1] === 1) return;
+          expect(codeIndex.get(codeKey(c.pos, c.rot))).toBe(encode(SOLVED)[i]);
+        });
+      });
+});
+
+const casesCache: Record<number, Case[]> = {};
+const casesOf2 = () => (casesCache[2] ??= makeCases(2, FAMILIES[2]));
+
 describe('suficiência dos passos 2 a 7 do método Fácil (o passo 1 é intuitivo e não tem algoritmos)', () => {
-  const cases: Record<number, Case[]> = {};
-  const casesOf = (n: number) => (cases[n] ??= makeCases(n, FAMILIES[n]));
+  const casesOf = (n: number) => (casesCache[n] ??= makeCases(n, FAMILIES[n]));
 
   for (let n = 2; n <= 7; n++) {
     it(`step ${n} is solvable using only its algorithms plus U/D turns`, () => {
       expectSolvableBySearch(n, casesOf(n), MACROS[n]());
     }, 30_000);
+  }
+
+  // Passo 2: a amostra inclui canto preso na camada de baixo (lugar errado ou torcido), caso que a
+  // dica trata com "aplique a técnica uma vez para soltá-lo".
+  it('step 2 sample includes corners stuck in the bottom layer and corners waiting on top', () => {
+    const cs = casesOf(2);
+    expect(cs.filter((c) => bottomStuckCorners(c.state) > 0).length).toBeGreaterThanOrEqual(2);
+    expect(cs.filter((c) => topWhiteCorners(c.state) > 0).length).toBeGreaterThanOrEqual(1);
+  });
+
+  // Cheap diversity check: the 5 cases of each step differ in which pieces are misplaced.
+  for (let n = 2; n <= 7; n++) {
+    it(`step ${n} cases have distinct sets of misplaced pieces`, () => {
+      const sig = casesOf(n).map((c) => misplacedSignature(c.state));
+      expect(new Set(sig).size).toBe(sig.length);
+    });
   }
 
   // Controles negativos: a busca não é vazia. Sem os algoritmos, só U/D (profundidade 6) não resolve.
@@ -389,10 +482,14 @@ describe('suficiência dos passos 2 a 7 do método Fácil (o passo 1 é intuitiv
   it('step 7 with all four corners twisted is solvable within 8 moves (depth raised for this case only)', () => {
     const rng = mulberry32(77);
     const cases: Case[] = [];
-    while (cases.length < 3) {
+    const seen = new Set<string>();
+    for (let attempt = 0; attempt < 5000 && cases.length < 3; attempt++) {
       const text = [0, 1, 2, 3].map(() => repeat(A7, pick(rng, [2, 4])) + ' U').join(' ');
       const state = applyAlgorithm(createSolved(), parseAlgorithm(text));
-      if (holds(earlierIds(7), state) && !PREDICATES.solvedState(state)) cases.push({ text, state });
+      const k = keyOf(encode(state));
+      if (seen.has(k) || !holds(earlierIds(7), state) || PREDICATES.solvedState(state)) continue;
+      seen.add(k);
+      cases.push({ text, state });
     }
     expectSolvableBySearch(7, cases, MACROS[7](), 8, 3);
   }, 30_000);

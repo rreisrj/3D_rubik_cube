@@ -23,7 +23,7 @@ export const FACIL: MethodDef = {
       titulo: 'Cantos brancos',
       objetivo: 'Completar a camada branca de baixo encaixando os quatro cantos brancos.',
       dica:
-        'Gire a camada de cima até o canto branco ficar em cima do espaço onde ele deve entrar, na frente à direita. Repita o algoritmo até o canto encaixar com o branco para baixo. A camada de baixo parece bagunçada no meio, mas fecha no fim.',
+        'Trabalhe um canto por vez, sempre no espaço da frente à direita da camada de baixo. Para outro espaço, gire o cubo inteiro em torno do eixo vertical (o branco continua embaixo) até esse espaço ficar na frente à direita. Procure em cima um canto com branco e gire só a camada de cima até ele ficar logo acima do espaço onde deve entrar, com as cores laterais combinando com os centros. Repita o algoritmo até o canto encaixar com o branco para baixo (leva de 1 a 5 repetições). Se um canto branco já estiver embaixo, no espaço errado ou virado, aplique o algoritmo uma vez nesse espaço para soltá-lo: ele sobe para a camada de cima, e você segue como acima. A camada de baixo parece bagunçada no meio, mas fecha no fim.',
       verificador: 'firstLayerSolved',
       algoritmos: [
         {
