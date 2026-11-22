@@ -24,8 +24,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-export function mountHud(root: HTMLElement, ctl: Controller): void {
+export function mountHud(root: HTMLElement, ctl: Controller): () => void {
   const hud = el('div', 'hud');
+  const cleanups: (() => void)[] = [];
 
   const stats = el('div', 'card stats');
   stats.appendChild(el('div', 'title', "RUBIK'S 3D"));
@@ -55,6 +56,7 @@ export function mountHud(root: HTMLElement, ctl: Controller): void {
     const b = el('button', cls, label);
     b.type = 'button';
     b.addEventListener('click', fn);
+    cleanups.push(() => b.removeEventListener('click', fn));
     bar.appendChild(b);
     return b;
   };
@@ -69,7 +71,9 @@ export function mountHud(root: HTMLElement, ctl: Controller): void {
     select.appendChild(o);
   }
   select.value = '280';
-  select.addEventListener('change', () => ctl.setSpeed(Number(select.value)));
+  const onSpeed = () => ctl.setSpeed(Number(select.value));
+  select.addEventListener('change', onSpeed);
+  cleanups.push(() => select.removeEventListener('change', onSpeed));
   speedLabel.appendChild(select);
   bar.appendChild(speedLabel);
 
@@ -79,17 +83,31 @@ export function mountHud(root: HTMLElement, ctl: Controller): void {
   const tick = () => {
     timeEl.textContent = formatTime(ctl.elapsedMs());
   };
+  let timerId: ReturnType<typeof setInterval> | null = null;
+  const stopInterval = () => {
+    if (timerId !== null) clearInterval(timerId);
+    timerId = null;
+  };
   const refresh = () => {
     tick();
     movesEl.textContent = String(ctl.session.moveCount);
     undoBtn.disabled = ctl.session.history.length === 0;
     const solved = ctl.isSolved && ctl.session.history.length > 0;
-    chip.textContent = solved ? 'RESOLVIDO' : ctl.timerRunning ? 'EM JOGO' : 'PRONTO';
+    chip.textContent = solved ? 'RESOLVIDO' : ctl.timerStarted ? 'EM JOGO' : 'PRONTO';
     chip.classList.toggle('solved', solved);
     renderNet(netBox, ctl.session.state);
+    // o intervalo só roda enquanto o timer corre
+    if (ctl.timerRunning && timerId === null) timerId = setInterval(tick, 100);
+    else if (!ctl.timerRunning && timerId !== null) stopInterval();
   };
   ctl.onChange = refresh;
   refresh();
 
-  setInterval(tick, 100);
+
+  return () => {
+    stopInterval();
+    cleanups.forEach((f) => f());
+    ctl.onChange = () => {};
+    hud.remove();
+  };
 }

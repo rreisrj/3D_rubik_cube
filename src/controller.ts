@@ -19,7 +19,9 @@ export interface ViewLike {
  * - Resetar/embaralhar descartam a fila e fixam o estado final (`view.setState`).
  *   Embaralhar é INSTANTÂNEO (sem animação): 20 giros animados atrasariam o início do jogo.
  * - Timer: armado ao embaralhar, inicia na 1ª jogada do usuário, para ao resolver.
- *   Desfazer não o afeta. Fica aqui (com relógio injetável), não na Session.
+ *   Desfazer não o afeta. Depois de resolver, o timer fica PARADO e congelado no tempo da
+ *   resolução até o próximo embaralhar/resetar: desfazer ou novas jogadas não o reiniciam
+ *   (o contador de jogadas continua contando). Fica aqui (com relógio injetável), não na Session.
  */
 export class Controller {
   readonly session = new Session();
@@ -36,6 +38,11 @@ export class Controller {
 
   get isSolved(): boolean {
     return isSolved(this.session.state);
+  }
+
+  /** Já iniciou desde o último embaralhar (rodando ou congelado). */
+  get timerStarted(): boolean {
+    return this.startedAt !== null;
   }
 
   get timerRunning(): boolean {

@@ -155,6 +155,29 @@ describe('Controller timer', () => {
     expect(c.elapsedMs()).toBe(1000);
   });
 
+  it('after a solve the timer stays frozen through undo and further moves', () => {
+    const { c } = mk();
+    c.loadScrambled(A('R U'));
+    t = 1000;
+    c.userMove(A("U'")[0]);
+    t = 2000;
+    c.userMove(A("R'")[0]); // resolve: congela em 1000
+    t = 3000;
+    c.undo();
+    expect(c.isSolved).toBe(false);
+    t = 4000;
+    c.userMove(A('U')[0]);
+    t = 9000;
+    expect(c.timerRunning).toBe(false);
+    expect(c.elapsedMs()).toBe(1000);
+    expect(c.session.moveCount).toBe(2); // contador segue contando
+    c.scramble();
+    expect(c.elapsedMs()).toBe(0);
+    c.userMove(A('R')[0]);
+    t = 9500;
+    expect(c.timerRunning).toBe(true);
+  });
+
   it('reset and scramble clear the timer', () => {
     const { c } = mk();
     c.scramble();
