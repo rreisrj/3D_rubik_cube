@@ -42,8 +42,9 @@ export function faceStickers(s: CubeState): Record<Face, Color[]> {
   for (const c of s.cubies) {
     for (let axis = 0; axis < 3; axis++) {
       if (c.home[axis] === 0) continue;
-      const n = [0, 1, 2].map((i) => c.rot[i][axis] * c.home[axis] + 0) as Vec3;
-      out[faceOfNormal(n)][index(faceOfNormal(n), c.pos)] = FACE_COLOR[homeFace(axis, c.home[axis])];
+      const n = [0, 1, 2].map((i) => c.rot[i][axis] * c.home[axis]) as Vec3;
+      const face = faceOfNormal(n);
+      out[face][index(face, c.pos)] = FACE_COLOR[homeFace(axis, c.home[axis])];
     }
   }
   return out;

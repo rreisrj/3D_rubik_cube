@@ -1,0 +1,86 @@
+import { describe, it, expect } from 'vitest';
+import { parseAlgorithm } from '../src/cube/notation';
+import { createSolved, applyAlgorithm } from '../src/cube/state';
+import { PREDICATES, type PredicateId } from '../src/cube/predicates';
+
+const after = (t: string) => applyAlgorithm(createSolved(), parseAlgorithm(t));
+const IDS = Object.keys(PREDICATES) as PredicateId[];
+
+describe('predicates', () => {
+  it('has exactly the seven predicate ids', () => {
+    expect(IDS.sort()).toEqual(
+      ['firstCrossSolved', 'firstLayerSolved', 'lastCornersPositioned', 'lastCrossAligned', 'lastCrossFormed', 'secondLayerSolved', 'solvedState'].sort(),
+    );
+  });
+
+  it('all true on the solved cube', () => {
+    for (const id of IDS) expect(PREDICATES[id](createSolved()), id).toBe(true);
+  });
+
+  it('after U: lower layers stay solved, last cross is formed but not aligned', () => {
+    const s = after('U');
+    expect(PREDICATES.firstCrossSolved(s)).toBe(true);
+    expect(PREDICATES.firstLayerSolved(s)).toBe(true);
+    expect(PREDICATES.secondLayerSolved(s)).toBe(true);
+    expect(PREDICATES.lastCrossFormed(s)).toBe(true);
+    expect(PREDICATES.lastCrossAligned(s)).toBe(false);
+    expect(PREDICATES.lastCornersPositioned(s)).toBe(false);
+    expect(PREDICATES.solvedState(s)).toBe(false);
+  });
+
+  it('after U2: edges and corners both swapped away from home', () => {
+    const s = after('U2');
+    expect(PREDICATES.lastCrossAligned(s)).toBe(false);
+    expect(PREDICATES.lastCornersPositioned(s)).toBe(false);
+  });
+
+  it('after D: first cross is no longer solved', () => {
+    const s = after('D');
+    expect(PREDICATES.firstCrossSolved(s)).toBe(false);
+    expect(PREDICATES.firstLayerSolved(s)).toBe(false);
+    expect(PREDICATES.secondLayerSolved(s)).toBe(false);
+    expect(PREDICATES.lastCrossFormed(s)).toBe(true);
+  });
+
+  it('after R: lower-layer predicates are false', () => {
+    const s = after('R');
+    expect(PREDICATES.firstCrossSolved(s)).toBe(false);
+    expect(PREDICATES.firstLayerSolved(s)).toBe(false);
+    expect(PREDICATES.secondLayerSolved(s)).toBe(false);
+  });
+
+  it('after F: last cross is no longer formed', () => {
+    // F moves a U edge to the R side with its U sticker facing R
+    expect(PREDICATES.lastCrossFormed(after('F'))).toBe(false);
+  });
+
+  it('second layer is false when only a middle edge is disturbed, first layer intact', () => {
+    // the sexy move pulls the FR edge and the DFR corner out of their slots
+    const s = after("R U R' U'");
+    expect(PREDICATES.secondLayerSolved(s)).toBe(false);
+    expect(PREDICATES.firstLayerSolved(s)).toBe(false); // DFR corner left its slot
+  });
+
+  it('last corners positioned ignores corner orientation', () => {
+    const s = createSolved();
+    // twist the UFR corner 120 degrees in place (cyclic permutation of axes)
+    const c = s.cubies.find((x) => x.home.join() === '1,1,1')!;
+    c.rot = [
+      [0, 0, 1],
+      [1, 0, 0],
+      [0, 1, 0],
+    ];
+    expect(PREDICATES.lastCornersPositioned(s)).toBe(true);
+    expect(PREDICATES.solvedState(s)).toBe(false);
+  });
+
+  it('later steps imply earlier ones on reachable states', () => {
+    for (const t of ['', 'U', 'U2', "U'", 'D', 'R', "R U R' U'", "F R U R' U' F'"]) {
+      const s = after(t);
+      if (PREDICATES.solvedState(s)) for (const id of IDS) expect(PREDICATES[id](s), id).toBe(true);
+      if (PREDICATES.secondLayerSolved(s)) expect(PREDICATES.firstLayerSolved(s)).toBe(true);
+      if (PREDICATES.firstLayerSolved(s)) expect(PREDICATES.firstCrossSolved(s)).toBe(true);
+      if (PREDICATES.lastCrossAligned(s)) expect(PREDICATES.lastCrossFormed(s)).toBe(true);
+    }
+  });
+});

@@ -48,6 +48,18 @@ describe('net', () => {
     expect([b.L[0], b.L[3], b.L[6]]).toEqual(['Y', 'Y', 'Y']);
   });
 
+  it("R U R' U' end to end: exact stickers on all six faces (hand-derived)", () => {
+    // Derived by tracing pieces on a physical cube (R: F->U->B->D, U: F->L->B->R):
+    // corners UFR<->DFR and UBR<->UBL swap, edges FR->UR->UB->FR cycle. Sticker orientations traced by hand.
+    const st = faceStickers(applyAlgorithm(createSolved(), alg("R U R' U'")));
+    expect(st.U).toEqual(['Y', 'Y', 'O', 'Y', 'Y', 'G', 'Y', 'Y', 'G']);
+    expect(st.D).toEqual(['W', 'W', 'R', 'W', 'W', 'W', 'W', 'W', 'W']);
+    expect(st.F).toEqual(['G', 'G', 'W', 'G', 'G', 'Y', 'G', 'G', 'G']);
+    expect(st.R).toEqual(['R', 'R', 'Y', 'B', 'R', 'R', 'Y', 'R', 'R']);
+    expect(st.B).toEqual(['B', 'R', 'R', 'B', 'B', 'B', 'B', 'B', 'B']);
+    expect(st.L).toEqual(['B', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O']);
+  });
+
   it('every state has 9 stickers per face and 9 of each color', () => {
     const st = faceStickers(applyAlgorithm(createSolved(), alg("R U F' L2 D B' U2")));
     const all = FACES.flatMap((f) => st[f]);
