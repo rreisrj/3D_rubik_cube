@@ -94,4 +94,25 @@ describe('state', () => {
     expect(layerOf('F')).toEqual({ axis: 2, index: 1, sign: -1 });
     expect(layerOf('B')).toEqual({ axis: 2, index: -1, sign: 1 });
   });
+
+  it('each face turn moves a known piece in the expected direction', () => {
+    const pins: [Face, number[], number[]][] = [
+      ['U', [1, 1, 1], [-1, 1, 1]],
+      ['F', [1, 1, 1], [1, -1, 1]],
+      ['L', [-1, 1, 1], [-1, -1, 1]],
+      ['D', [1, -1, 1], [1, -1, -1]],
+      ['B', [1, 1, -1], [-1, 1, -1]],
+    ];
+    for (const [face, home, pos] of pins) {
+      const s = applyMove(createSolved(), { face, turns: 1 });
+      const c = s.cubies.find((x) => x.home.join() === home.join())!;
+      expect(c.pos, face).toEqual(pos);
+    }
+  });
+
+  it('statesEqual is false for different piece counts', () => {
+    const a = createSolved();
+    expect(statesEqual(a, { cubies: a.cubies.slice(0, 25) })).toBe(false);
+    expect(statesEqual({ cubies: a.cubies.slice(0, 25) }, a)).toBe(false);
+  });
 });

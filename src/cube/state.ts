@@ -92,6 +92,7 @@ export function applyAlgorithm(s: CubeState, moves: Move[]): CubeState {
 const sameVec = (a: number[], b: number[]) => a.every((v, i) => v === b[i]);
 
 export function statesEqual(a: CubeState, b: CubeState): boolean {
+  if (a.cubies.length !== b.cubies.length) return false;
   return a.cubies.every((c, i) => {
     const d = b.cubies[i];
     return sameVec(c.pos, d.pos) && c.rot.every((row, r) => sameVec(row, d.rot[r]));
@@ -102,4 +103,19 @@ export function isSolved(s: CubeState): boolean {
   return s.cubies.every(
     (c) => sameVec(c.pos, c.home) && c.rot.every((row, r) => sameVec(row, identity()[r])),
   );
+}
+
+const SCRAMBLE_FACES: Face[] = ['U', 'D', 'L', 'R', 'F', 'B'];
+
+// Sequência aleatória sem duas jogadas seguidas na mesma face.
+export function scramble(length: number, rng: () => number = Math.random): Move[] {
+  const out: Move[] = [];
+  for (let i = 0; i < length; i++) {
+    const prev = out.length ? out[out.length - 1].face : null;
+    const pool = SCRAMBLE_FACES.filter((f) => f !== prev);
+    const face = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+    const turns = (1 + Math.min(2, Math.floor(rng() * 3))) as 1 | 2 | 3;
+    out.push({ face, turns });
+  }
+  return out;
 }
