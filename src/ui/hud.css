@@ -1,0 +1,36 @@
+.hud { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e8eefc; }
+.card {
+  pointer-events: auto; background: rgba(20, 32, 66, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px; padding: 14px 16px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+.stats { position: absolute; top: 16px; left: 16px; min-width: 190px; }
+.title { font-weight: 800; letter-spacing: 0.14em; font-size: 14px; margin-bottom: 10px; }
+.stat-row { display: flex; gap: 22px; }
+.stat-label { font-size: 10px; letter-spacing: 0.16em; opacity: 0.6; }
+.stat-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip {
+  display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 11px;
+  letter-spacing: 0.12em; background: rgba(255, 255, 255, 0.1);
+}
+.chip.solved { background: #1f9d55; color: #fff; }
+.toolbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 10px 12px; max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
+.toolbar button, .toolbar select {
+  font: inherit; font-size: 14px; color: #e8eefc; background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 8px 14px; cursor: pointer;
+}
+.toolbar button:hover:not(:disabled), .toolbar select:hover { background: rgba(255, 255, 255, 0.2); }
+.toolbar button:disabled { opacity: 0.4; cursor: default; }
+.toolbar button.primary { background: #3b6df0; border-color: #3b6df0; }
+.toolbar label { font-size: 10px; letter-spacing: 0.14em; opacity: 0.7; display: flex; align-items: center; gap: 6px; }
+.toolbar option { color: #111; }
+.net-card { position: absolute; top: 16px; right: 16px; }
+.net-title { font-size: 10px; letter-spacing: 0.16em; opacity: 0.7; margin-bottom: 8px; }
+.net-grid { display: grid; grid-template-columns: repeat(12, 14px); grid-template-rows: repeat(9, 14px); gap: 2px; }
+.net-cell { border-radius: 3px; }
+.net-empty { background: transparent; }
+@media (max-width: 700px) {
+  .net-card { top: auto; bottom: 84px; right: 12px; padding: 8px; }
+  .net-grid { grid-template-columns: repeat(12, 9px); grid-template-rows: repeat(9, 9px); gap: 1px; }
+  .stats { top: 10px; left: 10px; padding: 10px 12px; min-width: 0; }
+}
