@@ -157,6 +157,19 @@ export class CubeView {
     return face ? { face, pos, worldNormal } : null;
   }
 
+  /** Direção em tela (px, y para baixo) de um vetor unitário do mundo, medida em torno do centro do cubo. */
+  worldDirToScreen(dir: Vec3): [number, number] {
+    const rect = this.canvas.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    const proj = (v: Vector3): [number, number] => {
+      const p = v.clone().project(this.camera);
+      return [((p.x + 1) / 2) * rect.width, ((1 - p.y) / 2) * rect.height];
+    };
+    const a = proj(new Vector3(0, 0, 0));
+    const b = proj(new Vector3(...dir));
+    return [b[0] - a[0], b[1] - a[1]];
+  }
+
   dispose(): void {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onWindowResize);

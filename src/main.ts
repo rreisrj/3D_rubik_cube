@@ -1,7 +1,7 @@
 import { CubeView } from './render/cubeView';
-import { parseAlgorithm } from './cube/notation';
+import { attachDrag } from './render/drag';
 
 const view = new CubeView(document.getElementById('app')!);
-
-// DEMO TEMPORÁRIA (smoke test da Task 5): remover quando a UI real chegar.
-for (const m of parseAlgorithm("R U R' U'")) view.enqueue(m);
+// TEMPORÁRIO: ligação mínima sem Session; a UI real (Task 7+) substitui isto.
+attachDrag(view, (m) => view.enqueue(m));
+(window as unknown as { __view: CubeView }).__view = view; // TEMPORÁRIO: depuração no navegador
