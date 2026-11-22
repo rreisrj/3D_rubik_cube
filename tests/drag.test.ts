@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Face, Move } from '../src/cube/notation';
 import { applyMove, createSolved, type Vec3 } from '../src/cube/state';
-import { moveFromDrag, DRAG_MIN_WORLD } from '../src/render/drag';
+import { moveFromDrag, attachDrag, DRAG_MIN_WORLD } from '../src/render/drag';
 
 const NORMAL: Record<Face, Vec3> = {
   U: [0, 1, 0],
@@ -115,5 +115,67 @@ describe('moveFromDrag: limiar, ambiguidade e eixo dominante', () => {
     expect(fmt(moveFromDrag('F', [1, 1, 1], [0.3, 0.9, 0]))).toBe('R');
     expect(fmt(moveFromDrag('F', [1, 1, 1], [-0.9, -0.3, 0]))).toBe('U');
     expect(fmt(moveFromDrag('F', [1, 1, 1], [-0.3, -0.9, 0]))).toBe("R'");
+  });
+});
+
+describe('moveFromDrag: limiar em pixels equivalentes', () => {
+  it('arrasto de ~12px (0.12 unidades) com limiar zero gera jogada', () => {
+    expect(fmt(moveFromDrag('F', [0, 1, 1], [0.12, 0, 0], 0))).toBe("U'");
+  });
+  it('mesmo arrasto com o limiar padrão continua null', () => {
+    expect(moveFromDrag('F', [0, 1, 1], [0.12, 0, 0])).toBeNull();
+  });
+});
+
+describe('attachDrag (view e canvas falsos)', () => {
+  const setup = (hit: boolean) => {
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };
+    (canvas as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    const orbit: boolean[] = [];
+    const view = {
+      canvas,
+      pick: () => (hit ? { face: 'F' as Face, pos: [0, 1, 1] as Vec3, worldNormal: [0, 0, 1] as Vec3 } : null),
+      setOrbitEnabled: (e: boolean) => orbit.push(e),
+      worldDirToScreen: (d: Vec3): [number, number] => [d[0] * 100, -d[1] * 100],
+    };
+    const moves: Move[] = [];
+    const off = attachDrag(view, (m) => moves.push(m));
+    const fire = (type: string, x: number, y: number) =>
+      canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: y }));
+    return { canvas, orbit, moves, off, fire };
+  };
+
+  it('arrasto lento de 12px gera jogada e a órbita só volta ao soltar', () => {
+    const t = setup(true);
+    t.fire('pointerdown', 100, 100);
+    expect(t.orbit).toEqual([false]);
+    t.fire('pointermove', 112, 100); // 12px = 0.12 unidades
+    expect(t.moves.map(fmt)).toEqual(["U'"]);
+    expect(t.orbit).toEqual([false]); // ainda desligada com o dedo no cubo
+    t.fire('pointermove', 300, 100); // movimento extra é ignorado
+    expect(t.moves).toHaveLength(1);
+    t.fire('pointerup', 300, 100);
+    expect(t.orbit).toEqual([false, true]);
+    expect(t.moves).toHaveLength(1);
+  });
+  it('fundo: não mexe na órbita nem gera jogada', () => {
+    const t = setup(false);
+    t.fire('pointerdown', 5, 5);
+    t.fire('pointermove', 200, 5);
+    t.fire('pointerup', 200, 5);
+    expect(t.orbit).toEqual([]);
+    expect(t.moves).toEqual([]);
+  });
+  it('cancelamento reabilita a órbita; disposer remove ouvintes e restaura touchAction', () => {
+    const t = setup(true);
+    expect(t.canvas.style.touchAction).toBe('none');
+    t.fire('pointerdown', 100, 100);
+    t.fire('pointercancel', 100, 100);
+    expect(t.orbit).toEqual([false, true]);
+    t.off();
+    expect(t.canvas.style.touchAction).toBe('auto');
+    t.fire('pointerdown', 100, 100);
+    expect(t.orbit).toEqual([false, true, true]); // só o finish() do disposer
   });
 });

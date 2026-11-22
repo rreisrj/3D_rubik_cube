@@ -1,6 +1,13 @@
 import type { Face, Move } from '../cube/notation';
 import type { Vec3 } from '../cube/state';
-import type { CubeView } from './cubeView';
+
+/** Parte da CubeView usada pelo arrasto (permite testar com um falso). */
+export interface DragView {
+  canvas: HTMLCanvasElement;
+  pick(x: number, y: number): { face: Face; pos: Vec3; worldNormal: Vec3 } | null;
+  setOrbitEnabled(enabled: boolean): void;
+  worldDirToScreen(dir: Vec3): [number, number];
+}
 
 /** Arrasto mínimo (em unidades do mundo; uma peça mede 1) para valer como jogada. */
 export const DRAG_MIN_WORLD = 0.2;
@@ -23,7 +30,12 @@ const FACE_OF_AXIS: Record<number, [Face, Face]> = { 0: ['L', 'R'], 1: ['D', 'U'
  * da face; o eixo dominante escolhe a direção. Camada do meio (v1 sem fatias),
  * arrasto curto ou fora da face -> null.
  */
-export function moveFromDrag(face: Face, hitCubiePos: Vec3, dragDir: Vec3): Move | null {
+export function moveFromDrag(
+  face: Face,
+  hitCubiePos: Vec3,
+  dragDir: Vec3,
+  minWorld: number = DRAG_MIN_WORLD,
+): Move | null {
   const n = NORMALS[face];
   const nAxis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
   // projeta no plano da face e escolhe o eixo dominante
@@ -36,7 +48,7 @@ export function moveFromDrag(face: Face, hitCubiePos: Vec3, dragDir: Vec3): Move
       dAxis = i;
     }
   }
-  if (dAxis < 0 || best < DRAG_MIN_WORLD) return null;
+  if (dAxis < 0 || best <= 0 || best < minWorld) return null;
   const d: Vec3 = [0, 0, 0];
   d[dAxis] = Math.sign(dragDir[dAxis]);
   // eixo de rotação k = n x d (movimento da peça tocada = k x n = d)
@@ -55,8 +67,9 @@ export function moveFromDrag(face: Face, hitCubiePos: Vec3, dragDir: Vec3): Move
 }
 
 /** Liga o arrasto (mouse/toque) sobre o cubo; arrastar o fundo continua girando a câmera. */
-export function attachDrag(view: CubeView, onMove: (m: Move) => void): () => void {
+export function attachDrag(view: DragView, onMove: (m: Move) => void): () => void {
   const canvas = view.canvas;
+  const prevTouchAction = canvas.style.touchAction;
   canvas.style.touchAction = 'none';
   let active: {
     id: number;
@@ -65,6 +78,7 @@ export function attachDrag(view: CubeView, onMove: (m: Move) => void): () => voi
     face: Face;
     pos: Vec3;
     normal: Vec3;
+    consumed: boolean;
   } | null = null;
 
   const finish = () => {
@@ -76,7 +90,7 @@ export function attachDrag(view: CubeView, onMove: (m: Move) => void): () => voi
     if (active || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const hit = view.pick(e.clientX, e.clientY);
     if (!hit) return; // fundo: órbita da câmera
-    active = { id: e.pointerId, x: e.clientX, y: e.clientY, face: hit.face, pos: hit.pos, normal: hit.worldNormal };
+    active = { id: e.pointerId, x: e.clientX, y: e.clientY, face: hit.face, pos: hit.pos, normal: hit.worldNormal, consumed: false };
     view.setOrbitEnabled(false);
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -86,7 +100,7 @@ export function attachDrag(view: CubeView, onMove: (m: Move) => void): () => voi
   };
 
   const decide = (e: PointerEvent): void => {
-    if (!active) return;
+    if (!active || active.consumed) return;
     const dx = e.clientX - active.x;
     const dy = e.clientY - active.y;
     if (Math.hypot(dx, dy) < DRAG_MIN_PX) return;
@@ -104,8 +118,9 @@ export function attachDrag(view: CubeView, onMove: (m: Move) => void): () => voi
     const c2 = (s1[0] * dy - s1[1] * dx) / det;
     const world: Vec3 = [0, 1, 2].map((i) => c1 * t1[i] + c2 * t2[i]) as Vec3;
     const { face, pos } = active;
-    finish();
-    const m = moveFromDrag(face, pos, world);
+    // gesto consumido; a órbita só volta quando soltar/cancelar
+    active.consumed = true;
+    const m = moveFromDrag(face, pos, world, 0); // limiar já aplicado em pixels
     if (m) onMove(m);
   };
 
@@ -121,17 +136,19 @@ export function attachDrag(view: CubeView, onMove: (m: Move) => void): () => voi
     if (active && e.pointerId === active.id) finish();
   };
 
-  canvas.addEventListener('pointerdown', onDown);
+  // captura: roda antes do OrbitControls (que lê `enabled` no pointerdown do mesmo canvas)
+  canvas.addEventListener('pointerdown', onDown, { capture: true });
   canvas.addEventListener('pointermove', onMovePtr);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   canvas.addEventListener('lostpointercapture', onCancel);
   return () => {
-    canvas.removeEventListener('pointerdown', onDown);
+    canvas.removeEventListener('pointerdown', onDown, { capture: true });
     canvas.removeEventListener('pointermove', onMovePtr);
     canvas.removeEventListener('pointerup', onUp);
     canvas.removeEventListener('pointercancel', onCancel);
     canvas.removeEventListener('lostpointercapture', onCancel);
     finish();
+    canvas.style.touchAction = prevTouchAction;
   };
 }
