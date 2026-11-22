@@ -24,7 +24,7 @@ function sceneFaces(obj: CubeObject): Record<Face, Color[]> {
   for (const f of ['U', 'D', 'L', 'R', 'F', 'B'] as Face[]) out[f] = Array<Color>(9).fill('W');
   const seen = new Set<string>();
   for (const s of obj.readStickers()) {
-    const f = faceFromNormal(s.normal);
+    const f = faceFromNormal(s.normal)!;
     out[f][idx(f, s.pos)] = s.color;
     seen.add(f + idx(f, s.pos));
   }

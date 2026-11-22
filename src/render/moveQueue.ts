@@ -5,9 +5,14 @@ import type { Move } from '../cube/notation';
 export class MoveQueue {
   private pending: Move[] = [];
   private running = false;
+  private pumping = false;
   private epoch = 0;
 
-  constructor(private readonly run: (m: Move, done: () => void) => void) {}
+  /** `onDone(m)` roda uma vez por jogada, em ordem, ANTES de a próxima começar. */
+  constructor(
+    private readonly run: (m: Move, done: () => void) => void,
+    private readonly onDone: (m: Move) => void = () => {},
+  ) {}
 
   /** Jogadas aguardando (a que está em curso não conta). */
   get length(): number {
@@ -36,18 +41,27 @@ export class MoveQueue {
     this.epoch++;
   }
 
+  // Laço iterativo: `done` síncrono (duração 0) não gera recursão.
   private pump(): void {
-    if (this.running) return;
-    const next = this.pending.shift();
-    if (!next) return;
-    this.running = true;
-    const epoch = this.epoch;
-    let called = false;
-    this.run(next, () => {
-      if (called || epoch !== this.epoch) return;
-      called = true;
-      this.running = false;
-      this.pump();
-    });
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (!this.running) {
+        const next = this.pending.shift();
+        if (!next) break;
+        this.running = true;
+        const epoch = this.epoch;
+        let called = false;
+        this.run(next, () => {
+          if (called || epoch !== this.epoch) return;
+          called = true;
+          this.running = false;
+          this.onDone(next); // pode chamar reset()/enqueue(): o laço reavalia o estado
+          this.pump();
+        });
+      }
+    } finally {
+      this.pumping = false;
+    }
   }
 }

@@ -4,6 +4,7 @@ import {
   Group,
   Matrix4,
   Mesh,
+  Object3D,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Shape,
@@ -38,8 +39,8 @@ const FACE_NORMAL: Record<Face, Vec3> = {
   B: [0, 0, -1],
 };
 
-export function faceFromNormal(n: Vec3): Face {
-  return (Object.keys(FACE_NORMAL) as Face[]).find((f) => FACE_NORMAL[f].every((v, i) => v === n[i]))!;
+export function faceFromNormal(n: Vec3): Face | undefined {
+  return (Object.keys(FACE_NORMAL) as Face[]).find((f) => FACE_NORMAL[f].every((v, i) => v === n[i]));
 }
 
 /** Ângulo (rad) em torno do eixo positivo da camada, no sentido do estado. 2 = 180°, 3 = -90° (uma só volta). */
@@ -75,6 +76,7 @@ export class CubeObject {
   /** Uma peça por cubie do estado, no mesmo índice de `state.cubies`. */
   readonly pieces: Group[] = [];
   readonly stickerMeshes: Mesh[] = [];
+  readonly stickerSet = new Set<Object3D>();
   private readonly pivot = new Group();
   private moving: Group[] = [];
   private readonly geoms: BufferGeometry[] = [];
@@ -114,6 +116,7 @@ export class CubeObject {
         mesh.userData = { normal: FACE_NORMAL[home], color };
         piece.add(mesh);
         this.stickerMeshes.push(mesh);
+        this.stickerSet.add(mesh);
       }
       this.pieces.push(piece);
       this.root.add(piece);
@@ -153,6 +156,10 @@ export class CubeObject {
     this.pivotAxis = axis;
   }
   private pivotAxis = 0;
+
+  isMoving(piece: Object3D): boolean {
+    return this.moving.includes(piece as Group);
+  }
 
   setTurnAngle(angle: number): void {
     const r = this.pivot.rotation;

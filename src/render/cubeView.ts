@@ -7,6 +7,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
   DirectionalLight,
   HemisphereLight,
 } from 'three';
@@ -45,6 +46,7 @@ export class CubeView {
   private speed = 280;
   private running: Running | null = null;
   private raf = 0;
+  private envTarget: WebGLRenderTarget;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -56,8 +58,10 @@ export class CubeView {
 
     this.scene.background = new Color(0x0b1530);
     const pmrem = new PMREMGenerator(this.renderer);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = env.texture;
+    const room = new RoomEnvironment();
+    this.envTarget = pmrem.fromScene(room, 0.04);
+    room.dispose();
+    this.scene.environment = this.envTarget.texture;
     this.scene.environmentIntensity = 0.75;
     pmrem.dispose();
     this.scene.add(new HemisphereLight(0xffffff, 0x223355, 0.6));
@@ -76,7 +80,10 @@ export class CubeView {
     this.cube = new CubeObject(this.state);
     this.scene.add(this.cube.root);
 
-    this.queue = new MoveQueue((m, done) => this.startMove(m, done));
+    this.queue = new MoveQueue(
+      (m, done) => this.startMove(m, done),
+      (m) => this.onMoveDone(m),
+    );
 
     window.addEventListener('resize', this.onWindowResize);
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -138,14 +145,16 @@ export class CubeView {
     // o corpo das peças bloqueia adesivos de trás
     const hits = this.raycaster.intersectObjects(this.cube.pieces, true);
     const hit = hits[0];
-    if (!hit || !this.cube.stickerMeshes.includes(hit.object as never)) return null;
-    const piece = hit.object.parent!;
+    if (!hit || !this.cube.stickerSet.has(hit.object)) return null;
+    const piece = hit.object.parent;
+    if (!piece || this.cube.isMoving(piece)) return null;
     const n = new Vector3(...(hit.object.userData.normal as Vec3)).transformDirection(piece.matrixWorld);
     const p = new Vector3();
     piece.getWorldPosition(p);
     const worldNormal: Vec3 = [Math.round(n.x) + 0, Math.round(n.y) + 0, Math.round(n.z) + 0];
     const pos: Vec3 = [Math.round(p.x) + 0, Math.round(p.y) + 0, Math.round(p.z) + 0];
-    return { face: faceFromNormal(worldNormal), pos, worldNormal };
+    const face = faceFromNormal(worldNormal);
+    return face ? { face, pos, worldNormal } : null;
   }
 
   dispose(): void {
@@ -154,6 +163,7 @@ export class CubeView {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.cube.dispose();
+    this.envTarget.dispose();
     this.renderer.dispose();
     this.canvas.remove();
   }
@@ -174,15 +184,14 @@ export class CubeView {
     // estado = fonte da verdade: fixa todas as peças a partir do novo CubeState
     this.state = applyMove(this.state, r.move);
     this.cube.sync(this.state);
-    r.done();
-    this.onMoveDone(r.move);
+    r.done(); // a fila chama onMoveDone (em ordem) e só então inicia a próxima
   }
 
   private loop = (now: number): void => {
     this.raf = requestAnimationFrame(this.loop);
     const r = this.running;
     if (r) {
-      const t = Math.min(1, (now - r.start) / r.duration);
+      const t = Math.max(0, Math.min(1, (now - r.start) / r.duration));
       this.cube.setTurnAngle(turnAngle(r.move) * easeInOut(t));
       if (t >= 1) this.finishMove();
     }
