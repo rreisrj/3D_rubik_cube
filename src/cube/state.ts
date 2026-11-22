@@ -1,0 +1,105 @@
+import type { Face, Move } from './notation';
+
+export type Vec3 = [number, number, number];
+export interface Cubie {
+  home: Vec3;
+  pos: Vec3;
+  rot: number[][]; // matriz 3x3 inteira
+}
+export interface CubeState {
+  cubies: Cubie[]; // 26 peças, sem o núcleo
+}
+
+// Convenção: R=+x, U=+y, F=+z; giro horário visto de fora da face.
+// sign = sentido do ângulo (±90°) em torno do eixo positivo.
+const LAYERS: Record<Face, { axis: 0 | 1 | 2; index: -1 | 1; sign: 1 | -1 }> = {
+  R: { axis: 0, index: 1, sign: -1 },
+  L: { axis: 0, index: -1, sign: 1 },
+  U: { axis: 1, index: 1, sign: -1 },
+  D: { axis: 1, index: -1, sign: 1 },
+  F: { axis: 2, index: 1, sign: -1 },
+  B: { axis: 2, index: -1, sign: 1 },
+};
+
+export function layerOf(face: Face): { axis: 0 | 1 | 2; index: -1 | 1; sign: 1 | -1 } {
+  return { ...LAYERS[face] };
+}
+
+const identity = (): number[][] => [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+
+// +0 em vez de -0
+const norm = (n: number): number => n + 0;
+
+function rotationMatrix(axis: 0 | 1 | 2, sign: 1 | -1): number[][] {
+  const a = (axis + 1) % 3;
+  const b = (axis + 2) % 3;
+  const m = identity();
+  // rotação de sign*90° no plano (a, b): a' = -sign*b ; b' = sign*a
+  m[a][a] = 0;
+  m[b][b] = 0;
+  m[a][b] = -sign;
+  m[b][a] = sign;
+  return m;
+}
+
+function mulVec(m: number[][], v: Vec3): Vec3 {
+  return [0, 1, 2].map((i) => norm(m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])) as Vec3;
+}
+
+function mulMat(m: number[][], r: number[][]): number[][] {
+  return [0, 1, 2].map((i) =>
+    [0, 1, 2].map((j) => norm(m[i][0] * r[0][j] + m[i][1] * r[1][j] + m[i][2] * r[2][j])),
+  );
+}
+
+export function createSolved(): CubeState {
+  const cubies: Cubie[] = [];
+  for (const x of [-1, 0, 1])
+    for (const y of [-1, 0, 1])
+      for (const z of [-1, 0, 1]) {
+        if (x === 0 && y === 0 && z === 0) continue;
+        cubies.push({ home: [x, y, z], pos: [x, y, z], rot: identity() });
+      }
+  return { cubies };
+}
+
+function quarter(s: CubeState, face: Face): CubeState {
+  const { axis, index, sign } = LAYERS[face];
+  const m = rotationMatrix(axis, sign);
+  return {
+    cubies: s.cubies.map((c) =>
+      c.pos[axis] === index
+        ? { home: c.home, pos: mulVec(m, c.pos), rot: mulMat(m, c.rot) }
+        : { home: c.home, pos: [...c.pos] as Vec3, rot: c.rot.map((r) => [...r]) },
+    ),
+  };
+}
+
+export function applyMove(s: CubeState, m: Move): CubeState {
+  let out = s;
+  for (let i = 0; i < m.turns; i++) out = quarter(out, m.face);
+  return out;
+}
+
+export function applyAlgorithm(s: CubeState, moves: Move[]): CubeState {
+  return moves.reduce(applyMove, s);
+}
+
+const sameVec = (a: number[], b: number[]) => a.every((v, i) => v === b[i]);
+
+export function statesEqual(a: CubeState, b: CubeState): boolean {
+  return a.cubies.every((c, i) => {
+    const d = b.cubies[i];
+    return sameVec(c.pos, d.pos) && c.rot.every((row, r) => sameVec(row, d.rot[r]));
+  });
+}
+
+export function isSolved(s: CubeState): boolean {
+  return s.cubies.every(
+    (c) => sameVec(c.pos, c.home) && c.rot.every((row, r) => sameVec(row, identity()[r])),
+  );
+}

@@ -20,4 +20,12 @@ describe('notation', () => {
   it('invert', () => {
     expect(formatAlgorithm(invertAlgorithm(parseAlgorithm("R U2 F'")))).toBe("F U2 R'");
   });
+  it('rejeita face desconhecida, minúscula e R3', () => {
+    expect(() => parseAlgorithm('X')).toThrow();
+    expect(() => parseAlgorithm('r')).toThrow();
+    expect(() => parseAlgorithm('R3')).toThrow();
+  });
+  it('string vazia dá lista vazia', () => {
+    expect(parseAlgorithm('')).toEqual([]);
+  });
 });

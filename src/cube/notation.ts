@@ -4,7 +4,6 @@ export interface Move {
   turns: 1 | 2 | 3; // 3 = anti-horário (')
 }
 
-const FACES = 'UDLRFB';
 const TOKEN = /^([UDLRFB])(2|')?$/;
 
 export function parseAlgorithm(text: string): Move[] {
@@ -12,7 +11,7 @@ export function parseAlgorithm(text: string): Move[] {
   if (trimmed === '') return [];
   return trimmed.split(/\s+/).map((tok) => {
     const m = TOKEN.exec(tok);
-    if (!m || !FACES.includes(m[1])) throw new Error(`Movimento inválido: "${tok}"`);
+    if (!m) throw new Error(`Movimento inválido: "${tok}"`);
     const turns = m[2] === "'" ? 3 : m[2] === '2' ? 2 : 1;
     return { face: m[1] as Face, turns };
   });
