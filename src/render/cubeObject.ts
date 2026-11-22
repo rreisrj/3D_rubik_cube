@@ -1,0 +1,194 @@
+import {
+  BufferGeometry,
+  Color,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Shape,
+  ShapeGeometry,
+  Vector3,
+} from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Face, Move } from '../cube/notation';
+import { FACE_COLOR, type Color as StickerColor } from '../cube/net';
+import { layerOf, type CubeState, type Vec3 } from '../cube/state';
+
+// Parte 3D sem DOM nem renderer: peças, adesivos e transformações a partir do CubeState.
+const BODY = 0.97;
+const STICKER = 0.8;
+const STICKER_OFFSET = BODY / 2 + 0.004;
+
+export const STICKER_HEX: Record<StickerColor, number> = {
+  W: 0xf5f5f5,
+  Y: 0xffd500,
+  G: 0x009b48,
+  R: 0xb71234,
+  B: 0x0046ad,
+  O: 0xff5800,
+};
+
+const FACE_NORMAL: Record<Face, Vec3> = {
+  R: [1, 0, 0],
+  L: [-1, 0, 0],
+  U: [0, 1, 0],
+  D: [0, -1, 0],
+  F: [0, 0, 1],
+  B: [0, 0, -1],
+};
+
+export function faceFromNormal(n: Vec3): Face {
+  return (Object.keys(FACE_NORMAL) as Face[]).find((f) => FACE_NORMAL[f].every((v, i) => v === n[i]))!;
+}
+
+/** Ângulo (rad) em torno do eixo positivo da camada, no sentido do estado. 2 = 180°, 3 = -90° (uma só volta). */
+export function turnAngle(m: Move): number {
+  const { sign } = layerOf(m.face);
+  const quarters = m.turns === 3 ? -1 : m.turns;
+  return sign * quarters * (Math.PI / 2);
+}
+
+function roundedRect(size: number, r: number): Shape {
+  const h = size / 2;
+  const s = new Shape();
+  s.moveTo(-h + r, -h);
+  s.lineTo(h - r, -h);
+  s.quadraticCurveTo(h, -h, h, -h + r);
+  s.lineTo(h, h - r);
+  s.quadraticCurveTo(h, h, h - r, h);
+  s.lineTo(-h + r, h);
+  s.quadraticCurveTo(-h, h, -h, h - r);
+  s.lineTo(-h, -h + r);
+  s.quadraticCurveTo(-h, -h, -h + r, -h);
+  return s;
+}
+
+export interface StickerInfo {
+  pos: Vec3;
+  normal: Vec3;
+  color: StickerColor;
+}
+
+export class CubeObject {
+  readonly root = new Group();
+  /** Uma peça por cubie do estado, no mesmo índice de `state.cubies`. */
+  readonly pieces: Group[] = [];
+  readonly stickerMeshes: Mesh[] = [];
+  private readonly pivot = new Group();
+  private moving: Group[] = [];
+  private readonly geoms: BufferGeometry[] = [];
+  private readonly mats: Array<MeshStandardMaterial | MeshPhysicalMaterial> = [];
+
+  constructor(initial: CubeState) {
+    const bodyGeo = new RoundedBoxGeometry(BODY, BODY, BODY, 3, 0.09);
+    const stickerGeo = new ShapeGeometry(roundedRect(STICKER, 0.1), 6);
+    const bodyMat = new MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.55, metalness: 0.05 });
+    const stickerMats = {} as Record<StickerColor, MeshPhysicalMaterial>;
+    for (const c of Object.keys(STICKER_HEX) as StickerColor[]) {
+      stickerMats[c] = new MeshPhysicalMaterial({
+        color: new Color(STICKER_HEX[c]),
+        roughness: 0.28,
+        clearcoat: 1,
+        clearcoatRoughness: 0.12,
+      });
+    }
+    this.geoms.push(bodyGeo, stickerGeo);
+    this.mats.push(bodyMat, ...Object.values(stickerMats));
+
+    this.root.add(this.pivot);
+    for (const cubie of initial.cubies) {
+      const piece = new Group();
+      piece.add(new Mesh(bodyGeo, bodyMat));
+      for (let axis = 0; axis < 3; axis++) {
+        const s = cubie.home[axis];
+        if (s === 0) continue;
+        // face de origem da peça nesse eixo (as cores nunca mudam: só a pose)
+        const face = (['R', 'U', 'F'] as const)[axis];
+        const home = s > 0 ? face : ({ R: 'L', U: 'D', F: 'B' } as const)[face];
+        const color = FACE_COLOR[home];
+        const mesh = new Mesh(stickerGeo, stickerMats[color]);
+        const n = new Vector3(...FACE_NORMAL[home]);
+        mesh.position.copy(n).multiplyScalar(STICKER_OFFSET);
+        mesh.lookAt(n.clone().multiplyScalar(2)); // normal do plano (+z) aponta para fora
+        mesh.userData = { normal: FACE_NORMAL[home], color };
+        piece.add(mesh);
+        this.stickerMeshes.push(mesh);
+      }
+      this.pieces.push(piece);
+      this.root.add(piece);
+    }
+    this.sync(initial);
+  }
+
+  /** Posiciona todas as peças exatamente como o estado manda; cancela qualquer giro em curso. */
+  sync(state: CubeState): void {
+    this.endTurn();
+    state.cubies.forEach((c, i) => {
+      const p = this.pieces[i];
+      p.position.set(...c.pos);
+      // rot leva vetor local -> mundo (mesma convenção de mulVec em state.ts)
+      const m = new Matrix4().set(
+        c.rot[0][0], c.rot[0][1], c.rot[0][2], 0,
+        c.rot[1][0], c.rot[1][1], c.rot[1][2], 0,
+        c.rot[2][0], c.rot[2][1], c.rot[2][2], 0,
+        0, 0, 0, 1,
+      );
+      p.quaternion.setFromRotationMatrix(m);
+      p.updateMatrix();
+    });
+  }
+
+  /** Agrupa as peças da camada da jogada (segundo o estado ANTES da jogada) num pivô na origem. */
+  beginTurn(face: Face, before: CubeState): void {
+    this.endTurn();
+    const { axis, index } = layerOf(face);
+    this.pivot.rotation.set(0, 0, 0);
+    before.cubies.forEach((c, i) => {
+      if (c.pos[axis] === index) {
+        this.pivot.add(this.pieces[i]);
+        this.moving.push(this.pieces[i]);
+      }
+    });
+    this.pivotAxis = axis;
+  }
+  private pivotAxis = 0;
+
+  setTurnAngle(angle: number): void {
+    const r = this.pivot.rotation;
+    r.set(0, 0, 0);
+    if (this.pivotAxis === 0) r.x = angle;
+    else if (this.pivotAxis === 1) r.y = angle;
+    else r.z = angle;
+  }
+
+  /** Devolve as peças ao root conservando a pose atual. */
+  endTurn(): void {
+    if (!this.moving.length) return;
+    this.pivot.updateMatrixWorld(true);
+    for (const p of this.moving) this.root.attach(p);
+    this.moving = [];
+    this.pivot.rotation.set(0, 0, 0);
+  }
+
+  /** Lê os adesivos como estão na cena (posição e normal em coordenadas de mundo do cubo). */
+  readStickers(): StickerInfo[] {
+    this.root.updateMatrixWorld(true);
+    const v = new Vector3();
+    return this.stickerMeshes.map((m) => {
+      const piece = m.parent!;
+      const wn = new Vector3(...(m.userData.normal as Vec3)).transformDirection(piece.matrixWorld);
+      piece.getWorldPosition(v);
+      return {
+        pos: [Math.round(v.x), Math.round(v.y), Math.round(v.z)] as Vec3,
+        normal: [Math.round(wn.x), Math.round(wn.y), Math.round(wn.z)] as Vec3,
+        color: m.userData.color as StickerColor,
+      };
+    });
+  }
+
+  dispose(): void {
+    this.geoms.forEach((g) => g.dispose());
+    this.mats.forEach((m) => m.dispose());
+  }
+}
