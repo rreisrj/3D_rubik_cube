@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferGeometry,
   Color,
   Group,
@@ -6,6 +7,7 @@ import {
   Mesh,
   Object3D,
   MeshPhysicalMaterial,
+  Ray,
   MeshStandardMaterial,
   Shape,
   ShapeGeometry,
@@ -41,6 +43,35 @@ const FACE_NORMAL: Record<Face, Vec3> = {
 
 export function faceFromNormal(n: Vec3): Face | undefined {
   return (Object.keys(FACE_NORMAL) as Face[]).find((f) => FACE_NORMAL[f].every((v, i) => v === n[i]));
+}
+
+/** Caixa fixa do cubo inteiro (a raiz do cubo nunca gira; só as camadas). */
+const PROXY_HALF = 1.5;
+const PROXY_BOX = new Box3(new Vector3(-PROXY_HALF, -PROXY_HALF, -PROXY_HALF), new Vector3(PROXY_HALF, PROXY_HALF, PROXY_HALF));
+
+export interface PickedCell {
+  face: Face;
+  pos: Vec3;
+  worldNormal: Vec3;
+}
+
+/**
+ * Face e célula (peça) sob o raio, contra a caixa fixa do cubo (±1,5), e não contra as peças:
+ * assim um toque numa camada que ainda está girando não se perde (a célula é a da grade fixa).
+ * A face vem da normal da caixa no ponto de entrada; a célula, do ponto arredondado e limitado a ±1.
+ */
+export function pickCell(ray: Ray): PickedCell | null {
+  const hit = ray.intersectBox(PROXY_BOX, new Vector3());
+  if (!hit) return null;
+  const c = [hit.x, hit.y, hit.z];
+  let axis = 0;
+  for (let i = 1; i < 3; i++) if (Math.abs(c[i]) > Math.abs(c[axis])) axis = i;
+  const worldNormal: Vec3 = [0, 0, 0];
+  worldNormal[axis] = c[axis] >= 0 ? 1 : -1;
+  const pos = c.map((v) => Math.max(-1, Math.min(1, Math.round(v))) + 0) as Vec3;
+  pos[axis] = worldNormal[axis];
+  const face = faceFromNormal(worldNormal);
+  return face ? { face, pos, worldNormal } : null;
 }
 
 /** Ângulo (rad) em torno do eixo positivo da camada, no sentido do estado. 2 = 180°, 3 = -90° (uma só volta). */

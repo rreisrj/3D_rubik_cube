@@ -15,7 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Face, Move } from '../cube/notation';
 import { applyMove, createSolved, type CubeState, type Vec3 } from '../cube/state';
-import { CubeObject, faceFromNormal, turnAngle } from './cubeObject';
+import { CubeObject, pickCell, turnAngle } from './cubeObject';
 import { MoveQueue } from './moveQueue';
 
 const easeInOut = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -76,6 +76,7 @@ export class CubeView {
     this.controls.minDistance = 5;
     this.controls.maxDistance = 14;
     this.controls.rotateSpeed = 0.8;
+    this.controls.saveState(); // vista padrão das aulas (resetCamera)
 
     this.cube = new CubeObject(this.state);
     this.scene.add(this.cube.root);
@@ -131,7 +132,7 @@ export class CubeView {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Adesivo sob o ponteiro (coordenadas de tela), ou null se o ponteiro estiver no fundo/corpo da peça. */
+  /** Face e peça sob o ponteiro (coordenadas de tela), ou null se o ponteiro estiver no fundo. */
   pick(clientX: number, clientY: number): { face: Face; pos: Vec3; worldNormal: Vec3 } | null {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
@@ -141,20 +142,18 @@ export class CubeView {
     );
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(ndc, this.camera);
-    this.cube.root.updateMatrixWorld(true);
-    // o corpo das peças bloqueia adesivos de trás
-    const hits = this.raycaster.intersectObjects(this.cube.pieces, true);
-    const hit = hits[0];
-    if (!hit || !this.cube.stickerSet.has(hit.object)) return null;
-    const piece = hit.object.parent;
-    if (!piece || this.cube.isMoving(piece)) return null;
-    const n = new Vector3(...(hit.object.userData.normal as Vec3)).transformDirection(piece.matrixWorld);
-    const p = new Vector3();
-    piece.getWorldPosition(p);
-    const worldNormal: Vec3 = [Math.round(n.x) + 0, Math.round(n.y) + 0, Math.round(n.z) + 0];
-    const pos: Vec3 = [Math.round(p.x) + 0, Math.round(p.y) + 0, Math.round(p.z) + 0];
-    const face = faceFromNormal(worldNormal);
-    return face ? { face, pos, worldNormal } : null;
+    // caixa fixa, não as peças: um toque numa camada ainda girando (2º U de um U2, U logo após R) vale
+    return pickCell(this.raycaster.ray);
+  }
+
+  /** Volta a câmera para a vista inicial (verde na frente, amarelo em cima), sem inércia residual. */
+  resetCamera(): void {
+    const damping = this.controls.enableDamping;
+    this.controls.enableDamping = false;
+    // o 1º reset ainda aplica (e zera) a inércia da órbita; o 2º fixa a pose exata
+    this.controls.reset();
+    this.controls.reset();
+    this.controls.enableDamping = damping;
   }
 
   /** Direção em tela (px, y para baixo) de um vetor unitário do mundo, medida em torno do centro do cubo. */
