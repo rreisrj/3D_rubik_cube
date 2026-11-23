@@ -155,3 +155,102 @@ describe('passo 6: posicionar os cantos (U R U\' L\' U R\' U\' L)', () => {
     }
   });
 });
+
+describe('passo 3: camada do meio (aresta para a direita / para a esquerda)', () => {
+  const step3 = facil.passos.find((s) => s.id === 'segunda-camada')!;
+  const A3R = step3.algoritmos.find((a) => a.id === 'aresta-direita')!.notacao;
+  const A3L = step3.algoritmos.find((a) => a.id === 'aresta-esquerda')!.notacao;
+
+  type V = [number, number, number];
+  const FACE_OF: Record<string, string> = { '1,0,0': 'R', '-1,0,0': 'L', '0,1,0': 'U', '0,-1,0': 'D', '0,0,1': 'F', '0,0,-1': 'B' };
+  const faceOf = (v: V) => FACE_OF[v.map((x) => x + 0).join()];
+  const neg = (v: V): V => [-v[0], -v[1], -v[2]];
+  const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  // Giro do cubo inteiro com o branco embaixo: f = frente, r = direita (vistos pelo aluno).
+  const FRAMES = ([
+    [[0, 0, 1], [1, 0, 0]],
+    [[1, 0, 0], [0, 0, -1]],
+    [[0, 0, -1], [-1, 0, 0]],
+    [[-1, 0, 0], [0, 0, 1]],
+  ] as [V, V][]).map(([f, r]) => ({ f, r, map: { F: faceOf(f), R: faceOf(r), B: faceOf(neg(f)), L: faceOf(neg(r)) } }));
+  /** Face de origem (cor) do adesivo da peça que aponta para `dir` no mundo. */
+  const colorFacing = (c: Cubie, dir: V): string | undefined => {
+    for (let a = 0; a < 3; a++) {
+      if (c.home[a] === 0) continue;
+      const local: V = [0, 0, 0];
+      local[a] = c.home[a];
+      const world: V = [0, 1, 2].map((i) => c.rot[i][a] * c.home[a]) as V;
+      if (world.every((v, i) => v === dir[i])) return faceOf(local);
+    }
+    return undefined;
+  };
+  const at = (s: CubeState, p: V) => s.cubies.find((c) => c.pos.join() === p.join());
+  const UP: V = [0, 1, 0];
+  const isMiddleEdge = (c: Cubie) => nz(c) === 2 && c.home[1] === 0; // aresta sem amarelo nem branco
+  const slotOk = (c: Cubie) => same(c) && c.rot.every((row, i) => row.every((v, j) => v === (i === j ? 1 : 0)));
+
+  /** Segue a dica do passo 3. Devolve o número de aplicações e de solturas (ou null se travar). */
+  function followDica(s0: CubeState): { s: CubeState; apps: number; releases: number } | null {
+    let s = s0;
+    let apps = 0;
+    let releases = 0;
+    while (!P.secondLayerSolved(s)) {
+      if (apps >= 12) return null;
+      let next: CubeState | null = null;
+      // aresta sem amarelo em cima: gira a camada de cima até a cor lateral ficar sobre o centro igual,
+      // gira o cubo inteiro até esse centro ficar na frente; a cor de cima diz direita ou esquerda
+      search: for (let k = 0; k < 4; k++) {
+        const t = U(s, k);
+        for (const fr of FRAMES) {
+          const c = at(t, add(fr.f, UP));
+          if (!c || !isMiddleEdge(c) || colorFacing(c, fr.f) !== faceOf(fr.f)) continue;
+          const top = colorFacing(c, UP);
+          const a = top === faceOf(fr.r) ? A3R : top === faceOf(neg(fr.r)) ? A3L : null;
+          if (!a) return null;
+          next = run(t, relabel(a, fr.map));
+          break search;
+        }
+      }
+      if (!next) {
+        // nenhuma aresta sem amarelo em cima: solta uma do meio errada/virada (espaço na frente à direita)
+        const fr = FRAMES.find((x) => !slotOk(at(s, add(x.f, x.r))!));
+        if (!fr) return null;
+        next = run(s, relabel(A3R, fr.map));
+        releases++;
+      }
+      s = next;
+      apps++;
+    }
+    return { s, apps, releases };
+  }
+
+  const macros = [...FRAMES.flatMap((fr) => [A3R, A3L, inv(A3R), inv(A3L)].map((a) => formatAlgorithm(relabel(a, fr.map)))), 'U'];
+  const pool = reachable(macros, 3, (s) => P.firstLayerSolved(s) && !P.secondLayerSolved(s));
+  const noFreeTopEdge = (s: CubeState) => !uEdgesAll(s).some(isMiddleEdge);
+  const uEdgesAll = (s: CubeState) => s.cubies.filter((c) => c.pos[1] === 1 && nz(c) === 2);
+
+  it('o conjunto de casos inclui o caso travado (nenhuma aresta sem amarelo em cima, alguma do meio errada ou virada)', () => {
+    expect(pool.length).toBeGreaterThan(50);
+    const stuck = pool.filter(noFreeTopEdge);
+    expect(stuck.length).toBeGreaterThan(5);
+    // inclui aresta no espaço certo mas virada
+    expect(stuck.some((s) => s.cubies.some((c) => isMiddleEdge(c) && same(c) && !slotOk(c)))).toBe(true);
+  });
+
+  it('a dica cita o giro do cubo inteiro e o caso travado', () => {
+    expect(step3.dica).toMatch(/gire o cubo inteiro \(branco embaixo\)/);
+    expect(step3.dica).toMatch(/Se não houver aresta sem amarelo em cima/);
+  });
+
+  it('seguindo a dica (camada de cima, giro do cubo, direita/esquerda pela cor de cima; travado -> soltar) fecha a camada do meio', () => {
+    let usedRelease = false;
+    for (const s0 of pool) {
+      const r = followDica(s0);
+      expect(r).not.toBeNull();
+      expect(P.firstLayerSolved(r!.s)).toBe(true);
+      expect(r!.apps).toBeLessThanOrEqual(8);
+      if (r!.releases > 0) usedRelease = true;
+    }
+    expect(usedRelease).toBe(true);
+  });
+});

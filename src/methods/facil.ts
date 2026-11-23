@@ -42,7 +42,7 @@ export const FACIL: MethodDef = {
       titulo: 'Camada do meio',
       objetivo: 'Encaixar as quatro arestas da camada do meio, sem amarelo, entre os centros certos.',
       dica:
-        'Procure em cima uma aresta sem amarelo. Gire a camada de cima até a cor da frente dela combinar com o centro da frente. Se ela precisa ir para a direita, use o algoritmo da direita; se for para a esquerda, o da esquerda.',
+        'Procure em cima uma aresta sem amarelo. Gire a camada de cima até a cor lateral dela ficar sobre o centro da mesma cor e gire o cubo inteiro (branco embaixo) até esse centro ficar na frente. Se a cor de cima da aresta for a do centro da direita, use o algoritmo da direita; se for a do centro da esquerda, o da esquerda. Se não houver aresta sem amarelo em cima mas alguma do meio estiver errada ou virada, aplique um dos algoritmos nesse espaço (por exemplo, com ele na frente à direita, o da direita) para soltá-la; ela sobe e você segue como acima.',
       verificador: 'secondLayerSolved',
       algoritmos: [
         {
@@ -122,7 +122,7 @@ export const FACIL: MethodDef = {
       titulo: 'Orientar os cantos',
       objetivo: 'Virar os cantos amarelos até o amarelo ficar para cima em todos, e o cubo estar resolvido.',
       dica:
-        'Deixe um canto sem amarelo para cima na frente à direita. Repita o algoritmo 2 ou 4 vezes até o amarelo ficar para cima; o cubo vai parecer bagunçado no meio, é normal. Gire só a camada de cima para trazer o próximo canto e repita, sem girar o cubo todo.',
+        'Deixe um canto sem amarelo para cima na frente à direita. Repita o algoritmo 2 ou 4 vezes até o amarelo ficar para cima; o cubo vai parecer bagunçado no meio, é normal. Gire só a camada de cima para trazer o próximo canto e repita, sem girar o cubo todo. No fim, gire a camada de cima para alinhar.',
       verificador: 'solvedState',
       algoritmos: [
         {
