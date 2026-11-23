@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { StepProgress, STEPS_KEY } from '../src/ui/stepProgress';
+import { StepProgress, STEPS_KEY, verifyStep } from '../src/ui/stepProgress';
+import { Controller } from '../src/controller';
+import { createSolved } from '../src/cube/state';
+import { parseAlgorithm } from '../src/cube/notation';
 import { FACIL } from '../src/methods/facil';
 import type { Storage } from '../src/practice/decorar';
 
@@ -65,5 +68,23 @@ describe('StepProgress (marca manual de "feito")', () => {
     const p = new StepProgress(throwing);
     p.setDone('facil', 'x', true); // não lança; fica em memória
     expect(p.isDone('facil', 'x')).toBe(true);
+  });
+});
+
+describe('verifyStep ("Verificar passo")', () => {
+  const fakeView = { enqueue() {}, setState() {}, setSpeed() {} };
+
+  it('checks the learner\'s own cube, not the lesson cube, and says so during a lesson', () => {
+    const c = new Controller(fakeView, () => 0);
+    c.loadScrambled(parseAlgorithm('R'));
+    expect(verifyStep(c, 'solvedState')).toEqual({ ok: false, text: 'Ainda não' });
+    c.enterLesson(createSolved()); // o cubo da aula está resolvido; o do usuário não
+    expect(verifyStep(c, 'solvedState')).toEqual({ ok: false, text: 'Ainda não (no seu cubo)' });
+    c.exitLesson();
+    c.reset();
+    c.enterLesson(createSolved());
+    expect(verifyStep(c, 'solvedState')).toEqual({ ok: true, text: 'Sim, este passo está pronto (no seu cubo)' });
+    c.exitLesson();
+    expect(verifyStep(c, 'solvedState').text).toBe('Sim, este passo está pronto');
   });
 });

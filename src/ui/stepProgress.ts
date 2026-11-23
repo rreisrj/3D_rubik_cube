@@ -1,5 +1,21 @@
+import { PREDICATES, type PredicateId } from '../cube/predicates';
+import type { CubeState } from '../cube/state';
 import type { MethodDef } from '../methods/types';
 import type { Storage } from '../practice/decorar';
+
+/**
+ * "Verificar passo": confere SEMPRE o cubo do usuário (a partida livre), nunca o cubo de uma aula
+ * (depois de um Praticar o cubo da aula cumpre o passo, mas o do usuário não). Durante uma aula a
+ * mensagem diz "(no seu cubo)".
+ */
+export function verifyStep(
+  ctl: { session: { state: CubeState }; inLesson: boolean },
+  verificador: PredicateId,
+): { ok: boolean; text: string } {
+  const ok = PREDICATES[verificador](ctl.session.state);
+  const text = ok ? 'Sim, este passo está pronto' : 'Ainda não';
+  return { ok, text: ctl.inLesson ? `${text} (no seu cubo)` : text };
+}
 
 export const STEPS_KEY = 'rubik-simulador:passos:v1';
 const VERSION = 1;

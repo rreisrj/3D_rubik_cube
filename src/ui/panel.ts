@@ -1,6 +1,5 @@
 import './panel.css';
 import { formatAlgorithm, parseAlgorithm, type Move } from '../cube/notation';
-import { PREDICATES } from '../cube/predicates';
 import { applyAlgorithm, createSolved, type CubeState } from '../cube/state';
 import type { Controller } from '../controller';
 import type { AlgorithmDef, Level, MethodDef, StepDef } from '../methods/types';
@@ -11,7 +10,7 @@ import { DemoPlayer } from '../practice/demoPlayer';
 import { PracticeSession } from '../practice/practice';
 import { bindPractice, type PracticeEvent } from '../practice/practiceBinding';
 import { button, el } from './dom';
-import { StepProgress } from './stepProgress';
+import { StepProgress, verifyStep } from './stepProgress';
 
 /** Duração de cada giro na demonstração (câmera lenta). Não mexe na velocidade escolhida pelo usuário. */
 export const DEMO_MOVE_MS = 750;
@@ -143,13 +142,15 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
         stepsCard.querySelector<HTMLInputElement>(`input[data-step="${step.id}"]`)?.focus();
       });
       cb.dataset.step = step.id;
+      cb.setAttribute('aria-label', `Marcar passo ${i + 1} como feito`);
       lab.append(cb, document.createTextNode(' Feito'));
       const msg = el('span', 'verify-msg');
       msg.setAttribute('aria-live', 'polite');
       verifyMsgs.push(msg);
       const vb = button('Verificar passo', 'small', () => {
-        const ok = PREDICATES[step.verificador](ctl.state);
-        msg.textContent = ok ? 'Sim, este passo está pronto' : 'Ainda não';
+        // sempre o cubo do usuário, mesmo durante uma aula
+        const { ok, text } = verifyStep(ctl, step.verificador);
+        msg.textContent = text;
         msg.className = 'verify-msg ' + (ok ? 'yes' : 'no');
       }, signal);
       vb.setAttribute('aria-label', `Verificar passo ${i + 1}: ${step.titulo}`);
@@ -166,14 +167,19 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
           if ((a.repeticoes ?? 1) > 1) code.appendChild(el('span', 'times', ` ×${a.repeticoes}`));
           ai.appendChild(code);
           const bs = el('div', 'alg-buttons');
-          const mk = (label: string, fn: () => void) => {
-            const b = button(label, 'small', fn, signal);
+          const mk = (label: string, kind: string, fn: () => void) => {
+            const key = `${kind}:${a.id}`;
+            const b = button(label, 'small', () => {
+              origin = key;
+              fn();
+            }, signal);
+            b.dataset.origin = key;
             b.setAttribute('aria-label', `${label}: ${a.nome}`);
             bs.appendChild(b);
           };
-          mk('Demonstrar', () => startDemo(a));
-          mk('Praticar', () => startPractice(a));
-          mk('Decorar', () => startDecorar(a.id));
+          mk('Demonstrar', 'demo', () => startDemo(a));
+          mk('Praticar', 'practice', () => startPractice(a));
+          mk('Decorar', 'decorar', () => startDecorar(a.id));
           ai.appendChild(bs);
           algs.appendChild(ai);
         }
@@ -187,7 +193,12 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   // ---------- meu treino ----------
   const renderTraining = () => {
     trainCard.replaceChildren(el('h2', 'ptitle', 'Meu treino'));
-    trainCard.appendChild(button('Treinar o próximo', 'primary small', () => startDecorar(), signal));
+    const train = button('Treinar o próximo', 'primary small', () => {
+      origin = 'train';
+      startDecorar();
+    }, signal);
+    train.dataset.origin = 'train';
+    trainCard.appendChild(train);
     const ul = el('ul', 'train-list');
     for (const c of decorar.cards()) {
       const info = algIndex.get(c.id);
@@ -208,6 +219,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     | { kind: 'decorar'; alg: AlgorithmDef; step: StepDef; practice: PracticeSession };
   let activity: Activity | null = null;
   let update: () => void = () => {};
+  /** Botão (por `data-origin`) que abriu a aula: recebe o foco ao "Voltar ao meu cubo". */
+  let origin: string | null = null;
 
   const onLessonExit = () => {
     activity = null;
@@ -222,6 +235,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     activityCard.replaceChildren();
     activityCard.appendChild(el('div', 'act-kind', label));
     activityCard.appendChild(el('h2', 'act-title', alg.nome));
+    // a câmera volta à vista padrão ao abrir a aula; a notação é sempre nesta orientação
+    activityCard.appendChild(el('p', 'act-orient', 'Verde na frente, amarelo em cima'));
     const notation = el('div', 'act-notation');
     const status = el('p', 'act-status');
     status.setAttribute('aria-live', 'polite');
@@ -234,7 +249,13 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     activityCard.scrollIntoView({ block: 'nearest' });
     b.focus({ preventScroll: true });
   };
-  const exitButton = () => button('Voltar ao meu cubo', 'small', () => ctl.exitLesson(), signal);
+  const exitButton = () =>
+    button('Voltar ao meu cubo', 'small', () => {
+      const back = origin;
+      ctl.exitLesson();
+      origin = null;
+      if (back) panel.querySelector<HTMLButtonElement>(`button[data-origin="${back}"]`)?.focus();
+    }, signal);
 
   const startDemo = (alg: AlgorithmDef) => {
     ctl.enterLesson(setupState(alg), { onExit: onLessonExit });
@@ -283,6 +304,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
         ? `${moveText(e.move)} não era o esperado; desfeito. Faça: ${moveText(practice.expected)}`
         : `${moveText(e.move)} não era o esperado; o movimento foi desfeito.`;
     if (e.kind === 'done') return `Algoritmo concluído! Erros: ${e.errors}.`;
+    if (e.kind === 'undo')
+      return showNotation && practice.expected ? `Desfeito. Faça: ${moveText(practice.expected)}` : 'Desfeito.';
     return showNotation && practice.expected ? `Certo. Próximo: ${moveText(practice.expected)}` : 'Certo.';
   };
 
@@ -364,7 +387,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       const r = flow.result;
       if (r) {
         f.status.textContent = r.correct
-          ? `Acertou! Algoritmo concluído sem erros. Sobe para a caixa ${Math.min(3, card.box + 1)}.`
+          ? `Acertou! Algoritmo concluído sem erros. ${card.box >= 3 ? 'Continua na caixa 3.' : `Sobe para a caixa ${card.box + 1}.`}`
           : `Não valeu desta vez (${r.errors > 0 ? `${r.errors} erro${r.errors === 1 ? '' : 's'}` : r.peeked ? 'espiou a notação' : 'pulou'}). Volta para a caixa 1.`;
       } else f.status.textContent = practiceStatus(last, practice, visible);
       f.status.classList.toggle('good', !!r?.correct);
