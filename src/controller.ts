@@ -8,6 +8,8 @@ export interface ViewLike {
   enqueue(m: Move, opts?: { durationMs?: number }): void;
   setState(s: CubeState): void;
   setSpeed(ms: number): void;
+  /** Volta a câmera à vista padrão (verde na frente, amarelo em cima). Opcional nos falsos. */
+  resetCamera?(): void;
 }
 
 /** Ganchos de uma aula (Demonstrar/Praticar/Decorar). */
@@ -164,6 +166,7 @@ export class Controller {
   /**
    * Entra (ou troca de) aula mostrando `start`, sem animação. A partida livre fica intocada.
    * Trocar de aula não chama o `onExit` da anterior (quem troca é o próprio painel).
+   * Volta a câmera para a vista padrão (a notação da aula é absoluta).
    */
   enterLesson(start: CubeState, hooks: LessonHooks = {}): void {
     const s = new Session();
@@ -171,6 +174,8 @@ export class Controller {
     this.inputLocked = false;
     this.lesson = { session: s, hooks, startedAt: this.lesson?.startedAt ?? this.now() };
     this.view.setState(start);
+    // a notação é absoluta: sem isto, depois de orbitar o "R" destacado gira uma face que o aluno vê de lado
+    this.view.resetCamera?.();
     this.emit();
   }
 

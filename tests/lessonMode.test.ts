@@ -14,6 +14,10 @@ class FakeView implements ViewLike {
     this.state = s;
   }
   setSpeed() {}
+  cameraResets = 0;
+  resetCamera() {
+    this.cameraResets++;
+  }
   flush() {
     for (const p of this.pending) this.state = applyMove(this.state, p.m);
     this.pending = [];
@@ -32,6 +36,18 @@ const M = (x: string) => A(x)[0];
 const setup = (x: string) => applyAlgorithm(createSolved(), A(x));
 
 describe('Controller lesson mode (Demonstrar/Praticar/Decorar)', () => {
+  it('enterLesson puts the camera back in the default view (notation is absolute: green front, yellow up)', () => {
+    const { view, c } = mk();
+    expect(view.cameraResets).toBe(0);
+    c.enterLesson(setup('R'));
+    expect(view.cameraResets).toBe(1);
+    c.enterLesson(setup('U')); // trocar de aula (Repetir, Próximo) também
+    expect(view.cameraResets).toBe(2);
+    c.exitLesson();
+    c.userMove(M('R'));
+    expect(view.cameraResets).toBe(2); // fora de aula a câmera é do usuário
+  });
+
   it('enterLesson shows the given state without counting moves or arming the timer', () => {
     const { view, c } = mk();
     c.loadScrambled(A('R U F'));
