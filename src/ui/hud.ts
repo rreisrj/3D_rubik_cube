@@ -1,6 +1,7 @@
 import './hud.css';
 import type { Controller } from '../controller';
 import { renderNet } from '../render/netView';
+import { el } from './dom';
 
 const SPEEDS = [
   { label: 'Lento', ms: 600 },
@@ -15,13 +16,6 @@ export function formatTime(ms: number): string {
   const secs = Math.floor(t / 10) % 60;
   const mins = Math.floor(t / 600);
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
 }
 
 export function mountHud(root: HTMLElement, ctl: Controller): () => void {
@@ -90,24 +84,25 @@ export function mountHud(root: HTMLElement, ctl: Controller): () => void {
   };
   const refresh = () => {
     tick();
-    movesEl.textContent = String(ctl.session.moveCount);
-    undoBtn.disabled = ctl.session.history.length === 0;
-    const solved = ctl.isSolved && ctl.session.history.length > 0;
-    chip.textContent = solved ? 'RESOLVIDO' : ctl.timerStarted ? 'EM JOGO' : 'PRONTO';
+    // durante uma aula (Demonstrar/Praticar/Decorar) o contador e o timer mostram a partida livre, congelada
+    movesEl.textContent = String(ctl.moveCount);
+    undoBtn.disabled = !ctl.canUndo;
+    const solved = !ctl.inLesson && ctl.isSolved && ctl.session.history.length > 0;
+    chip.textContent = ctl.inLesson ? 'AULA' : solved ? 'RESOLVIDO' : ctl.timerStarted ? 'EM JOGO' : 'PRONTO';
     chip.classList.toggle('solved', solved);
-    renderNet(netBox, ctl.session.state);
+    chip.classList.toggle('lesson', ctl.inLesson);
+    renderNet(netBox, ctl.state);
     // o intervalo só roda enquanto o timer corre
     if (ctl.timerRunning && timerId === null) timerId = setInterval(tick, 100);
     else if (!ctl.timerRunning && timerId !== null) stopInterval();
   };
-  ctl.onChange = refresh;
+  const unsubscribe = ctl.subscribe(refresh);
   refresh();
-
 
   return () => {
     stopInterval();
     cleanups.forEach((f) => f());
-    ctl.onChange = () => {};
+    unsubscribe();
     hud.remove();
   };
 }

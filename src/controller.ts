@@ -1,6 +1,6 @@
 import type { Move } from './cube/notation';
 import { invertAlgorithm } from './cube/notation';
-import { isSolved, type CubeState } from './cube/state';
+import { applyMove, isSolved, type CubeState } from './cube/state';
 import { Session } from './session';
 
 /** Parte da CubeView usada pelo controlador (permite testar com um falso). */
@@ -187,10 +187,11 @@ export class Controller {
     this.emit();
   }
 
-  /** Jogada do player da demonstração no cubo da aula (anima com `durationMs`). Fora de aula, ignorada. */
+  /** Jogada do player da demonstração no cubo da aula (anima com `durationMs`; não entra no Desfazer). Fora de aula, ignorada. */
   lessonMove(m: Move, durationMs?: number): void {
     if (!this.lesson) return;
-    this.lesson.session.apply(m);
+    // só o estado: jogadas da demonstração não entram no histórico (Desfazer não as volta)
+    this.lesson.session.state = applyMove(this.lesson.session.state, m);
     this.view.enqueue(m, durationMs === undefined ? undefined : { durationMs });
     this.emit();
   }

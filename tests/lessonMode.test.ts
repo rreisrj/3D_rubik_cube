@@ -141,6 +141,17 @@ describe('Controller lesson mode (Demonstrar/Praticar/Decorar)', () => {
     expect(calls).toBe(0);
   });
 
+  it('lessonMove (demo) moves are not undoable: after the demo, Desfazer has nothing to undo', () => {
+    const { view, c } = mk();
+    c.enterLesson(createSolved());
+    c.lessonMove(M('R'), 500);
+    c.lessonMove(M('U'), 500);
+    expect(c.canUndo).toBe(false);
+    c.undo();
+    expect(view.pending.map((p) => p.m)).toEqual([M('R'), M('U')]);
+    expect(statesEqual(c.state, setup('R U'))).toBe(true);
+  });
+
   it('lessonMove outside a lesson is ignored', () => {
     const { view, c } = mk();
     c.lessonMove(M('R'), 700);
