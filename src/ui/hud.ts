@@ -3,11 +3,13 @@ import type { Controller } from '../controller';
 import { renderNet } from '../render/netView';
 import { el } from './dom';
 import { NullSound, type SoundPlayer } from '../audio/sound';
+import { getLang, setLang, t, type Lang, type MessageKey } from '../i18n';
+import { renderLegend } from './legend';
 
-const SPEEDS = [
-  { label: 'Lento', ms: 600 },
-  { label: 'Normal', ms: 280 },
-  { label: 'Rápido', ms: 110 },
+const SPEEDS: { key: MessageKey; ms: number }[] = [
+  { key: 'hud.speed.slow', ms: 600 },
+  { key: 'hud.speed.normal', ms: 280 },
+  { key: 'hud.speed.fast', ms: 110 },
 ];
 
 /** mm:ss.t */
@@ -54,7 +56,26 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
   const cleanups: (() => void)[] = [];
 
   const stats = el('div', 'card stats');
-  stats.appendChild(el('div', 'title', "RUBIK'S 3D"));
+  const head = el('div', 'stats-head');
+  head.appendChild(el('div', 'title', "RUBIK'S 3D"));
+  // idioma: grupo de dois botões; aria-pressed marca o ativo. A troca remonta o HUD (ver main.ts).
+  const langGroup = el('div', 'lang');
+  langGroup.setAttribute('role', 'group');
+  langGroup.setAttribute('aria-label', t('lang.label'));
+  for (const [lang, label, nameKey] of [['en', 'EN', 'lang.en'], ['pt', 'PT', 'lang.pt']] as [Lang, string, MessageKey][]) {
+    const b = el('button', 'lang-btn', label);
+    b.type = 'button';
+    b.setAttribute('data-lang', lang);
+    b.setAttribute('lang', lang);
+    b.setAttribute('aria-label', t(nameKey));
+    b.setAttribute('aria-pressed', String(getLang() === lang));
+    const go = () => setLang(lang);
+    b.addEventListener('click', go);
+    cleanups.push(() => b.removeEventListener('click', go));
+    langGroup.appendChild(b);
+  }
+  head.appendChild(langGroup);
+  stats.appendChild(head);
   const row = el('div', 'stat-row');
   const mk = (label: string) => {
     const box = el('div');
@@ -64,15 +85,15 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
     row.appendChild(box);
     return v;
   };
-  const movesEl = mk('JOGADAS');
-  const timeEl = mk('TEMPO');
+  const movesEl = mk(t('hud.moves'));
+  const timeEl = mk(t('hud.time'));
   timeEl.textContent = formatTime(0);
   stats.appendChild(row);
-  const chip = el('div', 'chip', 'PRONTO');
+  const chip = el('div', 'chip', t('hud.state.ready'));
   stats.appendChild(chip);
 
   const net = el('div', 'card net-card');
-  net.appendChild(el('div', 'net-title', 'PLANIFICAÇÃO 2D'));
+  net.appendChild(el('div', 'net-title', t('hud.net')));
   const netBox = el('div');
   net.appendChild(netBox);
 
@@ -85,13 +106,13 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
     bar.appendChild(b);
     return b;
   };
-  btn('Embaralhar', 'primary', () => ctl.scramble());
-  btn('Resetar', '', () => ctl.reset());
-  const undoBtn = btn('Desfazer', '', () => ctl.undo());
-  const speedLabel = el('label', '', 'VELOCIDADE');
+  btn(t('hud.scramble'), 'primary', () => ctl.scramble());
+  btn(t('hud.reset'), '', () => ctl.reset());
+  const undoBtn = btn(t('hud.undo'), '', () => ctl.undo());
+  const speedLabel = el('label', '', t('hud.speed'));
   const select = el('select');
   for (const s of SPEEDS) {
-    const o = el('option', '', s.label);
+    const o = el('option', '', t(s.key));
     o.value = String(s.ms);
     select.appendChild(o);
   }
@@ -109,25 +130,22 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
     paintSound();
     if (!sound.muted) sound.play('ok'); // confirma que voltou
   });
-  const soundText = el('span', 'sound-label', 'Som');
+  const soundText = el('span', 'sound-label', t('hud.sound'));
   soundBtn.append(icon.svg, soundText);
-  soundBtn.setAttribute('aria-label', 'Som'); // nome fixo; o estado vai no aria-pressed e o title só descreve
+  soundBtn.setAttribute('aria-label', t('hud.sound')); // nome fixo; o estado vai no aria-pressed e o title só descreve
   const paintSound = () => {
     const on = !sound.muted;
     soundBtn.setAttribute('aria-pressed', String(on));
     soundBtn.classList.toggle('on', on);
-    soundBtn.title = on ? 'Som ligado (clique para silenciar)' : 'Som mudo (clique para ligar)';
+    soundBtn.title = on ? t('hud.sound.on') : t('hud.sound.off');
     icon.set(on);
   };
   paintSound();
 
-  const hint = el(
-    'div',
-    'key-hint',
-    'Teclas: R L U D F B · M E S · x y z · Shift inverte',
-  );
-  hint.title = 'Teclas giram o cubo: R L U D F B (faces), M E S (fatias do meio), x y z (cubo inteiro). Shift inverte o sentido. Arrastar uma peça do meio gira a fatia.';
+  const hint = el('div', 'key-hint', t('hud.keys'));
+  hint.title = t('hud.keys.title');
   bar.appendChild(hint);
+  renderLegend(bar);
 
   hud.append(stats, net, bar);
   root.appendChild(hud);
@@ -146,7 +164,7 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
     movesEl.textContent = String(ctl.moveCount);
     undoBtn.disabled = !ctl.canUndo;
     const solved = !ctl.inLesson && ctl.isSolved && ctl.session.history.length > 0;
-    chip.textContent = ctl.inLesson ? 'AULA' : solved ? 'RESOLVIDO' : ctl.timerStarted ? 'EM JOGO' : 'PRONTO';
+    chip.textContent = t(ctl.inLesson ? 'hud.state.lesson' : solved ? 'hud.state.solved' : ctl.timerStarted ? 'hud.state.playing' : 'hud.state.ready');
     chip.classList.toggle('solved', solved);
     chip.classList.toggle('lesson', ctl.inLesson);
     renderNet(netBox, ctl.state);

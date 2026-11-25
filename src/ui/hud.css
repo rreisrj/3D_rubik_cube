@@ -6,6 +6,17 @@
 }
 .stats { position: absolute; top: 16px; left: 16px; min-width: 190px; }
 .title { font-weight: 800; letter-spacing: 0.14em; font-size: 14px; margin-bottom: 10px; }
+.stats-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 10px; }
+.stats-head .title { margin-bottom: 0; }
+.lang { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; overflow: hidden; }
+.lang-btn {
+  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #e8eefc; background: transparent;
+  border: 0; padding: 4px 9px; cursor: pointer;
+}
+.lang-btn + .lang-btn { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+.lang-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.lang-btn[aria-pressed='true'] { background: #3b6df0; color: #fff; }
+.lang-btn:focus-visible { outline: 2px solid #9db8ff; outline-offset: -2px; }
 .stat-row { display: flex; gap: 22px; }
 .stat-label { font-size: 10px; letter-spacing: 0.16em; opacity: 0.6; }
 .stat-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -37,9 +48,17 @@
 .sound-icon .fill { fill: currentColor; }
 .sound-icon [hidden] { display: none; }
 @media (max-width: 900px), (pointer: coarse) {
-  /* toque: o botão de som tem alvo de 44px */
+  /* toque: idioma e som têm alvo de 44px */
+  .lang-btn { min-height: 44px; min-width: 44px; font-size: 13px; }
   .toolbar button.sound { min-height: 44px; min-width: 44px; justify-content: center; }
 }
+.legend { flex: 1 0 100%; font-size: 12px; text-align: center; }
+.legend summary { cursor: pointer; display: inline-block; font-size: 11px; letter-spacing: 0.06em; opacity: 0.85; padding: 2px 6px; border-radius: 8px; }
+.legend summary:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.legend summary:focus-visible { outline: 2px solid #9db8ff; outline-offset: 2px; }
+.legend-list { list-style: none; margin: 6px 0 0; padding: 0; text-align: left; display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px; align-items: baseline; max-width: 560px; line-height: 1.35; }
+.legend-row { display: contents; }
+.legend-row kbd { font: inherit; font-weight: 700; letter-spacing: 0.1em; text-align: center; padding: 1px 6px; border-radius: 6px; white-space: nowrap; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2); }
 .key-hint { flex: 1 0 100%; text-align: center; font-size: 11px; letter-spacing: 0.06em; opacity: 0.7; }
 @media (max-width: 900px), (pointer: coarse) {
   .key-hint { display: none; } /* teclado quase não existe no toque; a dica fica no title */
@@ -55,7 +74,8 @@
   .net-title { display: none; }
   .net-grid { grid-template-columns: repeat(12, 8px); grid-template-rows: repeat(9, 8px); gap: 1px; }
   .stats { top: 10px; left: 10px; padding: 8px 10px; min-width: 0; border-radius: 14px; }
-  .title { font-size: 11px; margin-bottom: 4px; }
+  .title { font-size: 11px; }
+  .stats-head { margin-bottom: 4px; gap: 8px; }
   .stat-row { gap: 12px; }
   .stat-value { font-size: 16px; }
   .chip { margin-top: 4px; font-size: 10px; }
@@ -65,6 +85,18 @@
   /* só o ícone na barra estreita; "Som" continua como nome acessível */
   .sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* a barra numa linha já ocupa a largura do celular: o Som flutua logo acima dela, no canto direito */
+  /* a legenda também flutua acima da barra, no canto esquerdo, e abre para cima */
+  .legend {
+    position: absolute; left: 0; bottom: calc(100% + 8px); flex: none; max-width: calc(100vw - 92px);
+    max-height: calc(56dvh - 210px); overflow-y: auto; overscroll-behavior: contain; font-size: 11px;
+    background: rgba(20, 32, 66, 0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 0 4px; text-align: left;
+  }
+  .legend summary { min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px; }
+  .legend[open] { padding-bottom: 8px; }
+  .legend-list { grid-template-columns: 1fr; gap: 2px; }
+  .legend-row { display: grid; grid-template-columns: 1fr; gap: 2px; margin-bottom: 4px; }
+  .legend-row kbd { justify-self: start; }
   .toolbar button.sound {
     position: absolute; right: 0; bottom: calc(100% + 8px); padding: 0; border-radius: 14px;
     background: rgba(20, 32, 66, 0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
