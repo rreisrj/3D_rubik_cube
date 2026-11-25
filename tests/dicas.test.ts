@@ -60,11 +60,11 @@ const relabel = (a: string, map: Record<string, string>): Move[] =>
 describe('passo 4: cruz amarela (F R U R\' U\' F\')', () => {
   const pool = reachable([A4, inv(A4), 'U', "U'"], 4, (s) => P.secondLayerSolved(s));
 
-  it('o conjunto de casos cobre ponto, L (4 posições), linha (2) e cruz', () => {
+  it('o conjunto de casos cobre ponto, ângulo (4 posições), linha (2) e cruz', () => {
     expect(new Set(pool.map(yellowEdges))).toEqual(new Set(['dot', 'BL', 'BR', 'FL', 'FR', 'LR', 'BF', 'BFLR']));
   });
 
-  it('uma aplicação: L atrás-esquerda -> linha deitada; linha deitada -> cruz; ponto -> L frente-direita', () => {
+  it('uma aplicação: ângulo atrás-esquerda -> linha deitada; linha deitada -> cruz; ponto -> ângulo frente-direita', () => {
     const expected: Record<string, string> = { BL: 'LR', LR: 'BFLR', dot: 'FR', FR: 'BF', BF: 'dot', BR: 'BR', FL: 'FL' };
     for (const s of pool) {
       const before = yellowEdges(s);
@@ -73,7 +73,7 @@ describe('passo 4: cruz amarela (F R U R\' U\' F\')', () => {
     }
   });
 
-  it('seguindo a dica (linha deitada; L atrás-esquerda via camada U; ponto uma vez) chega à cruz em até 3 aplicações', () => {
+  it('seguindo a dica (linha deitada; ângulo atrás-esquerda via camada U; ponto uma vez) chega à cruz em até 3 aplicações', () => {
     for (const s0 of pool) {
       let s = s0;
       let n = 0;

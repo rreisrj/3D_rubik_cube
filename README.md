@@ -71,28 +71,30 @@ Segure o cubo com **branco embaixo (D)**, **amarelo em cima (U)** e **verde na f
 
 ## Métodos são dados
 
-Cada método é um arquivo em `src/methods/` (por exemplo `src/methods/facil.ts`) no formato `MethodDef` de `src/methods/types.ts`. O simulador só lê esses dados.
+Cada método é um arquivo em `src/methods/` (por exemplo `src/methods/facil.ts`) no formato `MethodDef` de `src/methods/types.ts`. O simulador só lê esses dados. Os textos (nome do método, título, objetivo e dica de cada passo, nome de cada algoritmo) não ficam nesse arquivo: ficam nos dicionários `src/i18n/pt.ts` e `src/i18n/en.ts`, pela id.
 
 Para adicionar um método:
 
 1. Crie `src/methods/<id>.ts` exportando um `MethodDef` com:
-   - `id` e `nome`;
+   - `id`;
    - `nivel` (`facil`, `medio` ou `dificil`);
    - `disponivel: true`;
    - a lista de `passos`.
 2. Cada passo (`StepDef`) tem:
-   - `titulo`, `objetivo` e `dica`;
+   - `id`;
    - `verificador`: um id de `PREDICATES`, em `src/cube/predicates.ts`;
-   - `algoritmos`.
+   - `algoritmos`;
+   - `exemplo`, opcional: `preparo` e `solucao` do "Ver exemplo" (sem ele, o exemplo vem do primeiro algoritmo).
 3. Cada algoritmo (`AlgorithmDef`) tem:
-   - `id` único e `nome`;
+   - `id` único;
    - `notacao`;
    - `setup`: movimentos a partir do cubo resolvido que montam o estado inicial (em geral, a inversa da notação);
    - `repeticoes`, opcional;
    - `alvo`: o predicado que deve passar a valer;
    - `preserva`: os predicados que não podem quebrar.
-4. Registre o método em `METHODS` (`src/methods/index.ts`), no lugar do item "em breve" do mesmo nível.
-5. Rode `npm test`. Os testes de métodos conferem que cada algoritmo, aplicado ao `setup`, atinge o `alvo` e preserva o que declara. Os ids de algoritmo entram sozinhos no Decorar.
+4. Escreva os textos nos dois dicionários, com as mesmas chaves: `method.<id>.nome`, `step.<id>.titulo`, `step.<id>.objetivo`, `step.<id>.dica` e `alg.<id>.nome`. A dica tem três blocos, um por linha (`\n`), com os rótulos `dica.label.hold`, `dica.label.do` e `dica.label.done` ("Como segurar", "O que fazer", "Pronto quando"), 2 a 5 passos numerados e no máximo 650 caracteres.
+5. Registre o método em `METHODS` (`src/methods/index.ts`), no lugar do item "em breve" do mesmo nível.
+6. Rode `npm test`. Os testes de métodos conferem que cada algoritmo, aplicado ao `setup`, atinge o `alvo` e preserva o que declara. Os testes de textos conferem as chaves nos dois idiomas e o formato das dicas. Os ids de algoritmo entram sozinhos no Decorar.
 
 Se um passo precisar de um verificador novo, adicione o predicado em `src/cube/predicates.ts`, com teste.
 

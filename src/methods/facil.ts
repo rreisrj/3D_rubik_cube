@@ -12,8 +12,9 @@ export const FACIL: MethodDef = {
       id: 'cruz-branca',
       verificador: 'firstCrossSolved',
       algoritmos: [],
-      // achado por uma busca curta: o U da bagunça não mexe na cruz, então 3 jogadas bastam
-      exemplo: { preparo: "R U F' L", solucao: "L' F R'" },
+      // mostra a margarida da dica: duas arestas brancas já em cima com o branco para cima;
+      // a solução é o passo 2 (girar U até a cor lateral ficar sobre o centro igual) e o passo 3 (meia-volta)
+      exemplo: { preparo: 'F2 R2 U', solucao: "U' R2 F2" },
     },
     {
       id: 'cantos-brancos',

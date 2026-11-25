@@ -22,13 +22,27 @@ describe('exemploDoPasso (dados do "Ver exemplo")', () => {
   it('passo 1 (Cruz branca) usa o exemplo escrito à mão: 3 a 8 jogadas de face, fixado aqui', () => {
     const step = FACIL.passos[0];
     expect(step.algoritmos).toHaveLength(0);
-    expect(step.exemplo).toEqual({ preparo: "R U F' L", solucao: "L' F R'" });
+    expect(step.exemplo).toEqual({ preparo: 'F2 R2 U', solucao: "U' R2 F2" });
     const { preparo, solucao } = exemploDoPasso(step);
-    expect(formatAlgorithm(preparo)).toBe("R U F' L");
-    expect(formatAlgorithm(solucao)).toBe("L' F R'");
+    expect(formatAlgorithm(preparo)).toBe('F2 R2 U');
+    expect(formatAlgorithm(solucao)).toBe("U' R2 F2");
     for (const m of [...preparo, ...solucao]) expect('UDLRFB').toContain(m.face);
     expect(solucao.length).toBeGreaterThanOrEqual(3);
     expect(solucao.length).toBeLessThanOrEqual(8);
+  });
+
+  it('passo 1 mostra a margarida da dica: arestas fora da cruz estão em cima com o branco para cima; a solução é U e meias-voltas', () => {
+    const step = FACIL.passos[0];
+    const { preparo, solucao } = exemploDoPasso(step);
+    const P = applyAlgorithm(createSolved(), preparo);
+    const white = P.cubies.filter((c) => c.home[1] === -1 && c.home.filter((v) => v !== 0).length === 2);
+    const solved = (c: (typeof white)[number]) => c.pos.join() === c.home.join() && c.rot.every((r, i) => r.every((v, j) => v === (i === j ? 1 : 0)));
+    const out = white.filter((c) => !solved(c));
+    expect(out.length).toBeGreaterThan(0);
+    // pétala: na camada de cima, com o adesivo branco (eixo y da peça) virado para cima
+    for (const c of out) expect([c.pos[1], c.rot[1][1] * c.home[1]]).toEqual([1, 1]);
+    // passo 2 da dica (girar U) e passo 3 (meia-volta da lateral): nenhum outro giro
+    for (const m of solucao) expect(m.face === 'U' || (m.turns === 2 && 'FRBL'.includes(m.face))).toBe(true);
   });
 
   it('passo 7 (Orientar os cantos) tem exemplo escrito (o setup do algoritmo bagunça a camada de baixo): só o algoritmo ensinado e U', () => {
