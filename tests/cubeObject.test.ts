@@ -4,7 +4,7 @@ import { CubeObject, faceFromNormal, pickCell, turnAngle } from '../src/render/c
 import { applyAlgorithm, applyMove, createSolved } from '../src/cube/state';
 import { faceStickers, type Color } from '../src/cube/net';
 import { parseAlgorithm } from '../src/cube/notation';
-import type { Face } from '../src/cube/notation';
+import type { Face, Move, MoveName } from '../src/cube/notation';
 import type { Vec3 } from '../src/cube/state';
 
 // Índice do adesivo na face (mesmo layout documentado em net.ts, reimplementado aqui de propósito).
@@ -57,7 +57,7 @@ describe('CubeObject', () => {
       for (const turns of [1, 2, 3] as const) {
         const m = { face, turns };
         const obj = new CubeObject(base);
-        obj.beginTurn(face, base);
+        obj.beginTurn(m, base);
         obj.setTurnAngle(turnAngle(m));
         obj.endTurn();
         expect(sceneFaces(obj), `${face}${turns}`).toEqual(faceStickers(applyMove(base, m)));
@@ -67,7 +67,7 @@ describe('CubeObject', () => {
   it('meio da animação: peças fora da camada não se mexem', () => {
     const s = createSolved();
     const obj = new CubeObject(s);
-    obj.beginTurn('R', s);
+    obj.beginTurn({ face: 'R', turns: 1 }, s);
     obj.setTurnAngle(turnAngle({ face: 'R', turns: 1 }) / 2);
     const left = obj.readStickers().filter((st) => st.pos[0] === -1 && st.normal[0] === -1);
     expect(left).toHaveLength(9);
@@ -79,6 +79,64 @@ describe('CubeObject', () => {
     expect(turnAngle({ face: 'U', turns: 3 })).toBeCloseTo(-turnAngle({ face: 'U', turns: 1 }));
   });
 
+  describe('fatias e giros do cubo inteiro', () => {
+    const key = (s: { pos: Vec3; normal: Vec3; color: Color }) => `${s.pos}|${s.normal}|${s.color}`;
+    const asSet = (obj: CubeObject) => obj.readStickers().map(key).sort();
+    const NAMES: MoveName[] = ['M', 'E', 'S', 'x', 'y', 'z', 'U', 'R', "F"];
+    const base = applyAlgorithm(createSolved(), parseAlgorithm("R U F' L2 D B"));
+
+    for (const face of NAMES)
+      for (const turns of [1, 2, 3] as const)
+        it(`pose final de ${face}${turns} == applyMove`, () => {
+          const m: Move = { face, turns };
+          const obj = new CubeObject(base);
+          obj.beginTurn(m, base);
+          obj.setTurnAngle(turnAngle(m));
+          obj.endTurn();
+          expect(asSet(obj)).toEqual(asSet(new CubeObject(applyMove(base, m))));
+        });
+
+    it('meio de M: só a fatia do meio gira; as camadas L e R ficam paradas', () => {
+      const s = createSolved();
+      const obj = new CubeObject(s);
+      obj.beginTurn({ face: 'M', turns: 1 }, s);
+      obj.setTurnAngle(turnAngle({ face: 'M', turns: 1 }) / 2);
+      const still = obj.readStickers().filter((st) => st.pos[0] !== 0 && st.normal[0] !== 0 && st.pos[0] === st.normal[0]);
+      expect(still).toHaveLength(18);
+      obj.endTurn();
+    });
+
+    it('12 jogadas mistas + inversa voltam ao resolvido', () => {
+      const seq: Move[] = [
+        { face: 'M', turns: 1 }, { face: 'R', turns: 3 }, { face: 'x', turns: 2 }, { face: 'E', turns: 1 },
+        { face: 'U', turns: 1 }, { face: 'z', turns: 3 }, { face: 'S', turns: 2 }, { face: 'y', turns: 1 },
+        { face: 'F', turns: 2 }, { face: 'M', turns: 3 }, { face: 'L', turns: 1 }, { face: 'x', turns: 1 },
+      ];
+      const inv = [...seq].reverse().map((m) => ({ face: m.face, turns: (4 - m.turns) as 1 | 2 | 3 }));
+      const solved = asSet(new CubeObject(createSolved()));
+      let s = createSolved();
+      const obj = new CubeObject(s);
+      for (const m of [...seq, ...inv]) {
+        obj.beginTurn(m, s);
+        obj.setTurnAngle(turnAngle(m));
+        obj.endTurn();
+        s = applyMove(s, m);
+        obj.sync(s);
+      }
+      expect(asSet(obj)).toEqual(solved);
+      // sem sync entre as jogadas, só com endTurn: a pose animada também fecha
+      const obj2 = new CubeObject(createSolved());
+      s = createSolved();
+      for (const m of [...seq, ...inv]) {
+        obj2.beginTurn(m, s);
+        obj2.setTurnAngle(turnAngle(m));
+        obj2.endTurn();
+        s = applyMove(s, m);
+      }
+      expect(asSet(obj2)).toEqual(solved);
+    });
+  });
+
   describe('pickCell (caixa fixa, não as peças)', () => {
     const ray = (o: [number, number, number], d: [number, number, number]) =>
       new Ray(new Vector3(...o), new Vector3(...d).normalize());
@@ -86,7 +144,7 @@ describe('CubeObject', () => {
     it('toque numa peça no meio de um giro (2º U de um U2) ainda dá face e célula', () => {
       const s = createSolved();
       const obj = new CubeObject(s);
-      obj.beginTurn('U', s);
+      obj.beginTurn({ face: 'U', turns: 1 }, s);
       obj.setTurnAngle(Math.PI / 4); // camada de cima a meio caminho
       obj.root.updateMatrixWorld(true);
       const r = ray([0.2, 1, 10], [0, 0, -1]);

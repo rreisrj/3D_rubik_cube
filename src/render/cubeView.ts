@@ -17,6 +17,7 @@ import type { Face, Move } from '../cube/notation';
 import { applyMove, createSolved, type CubeState, type Vec3 } from '../cube/state';
 import { CubeObject, pickCell, turnAngle } from './cubeObject';
 import { MoveQueue } from './moveQueue';
+import { MoveListeners } from './moveListeners';
 
 const easeInOut = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -39,6 +40,7 @@ export class CubeView {
   private readonly cube: CubeObject;
   private readonly raycaster = new Raycaster();
   private readonly queue: MoveQueue;
+  private readonly listeners = new MoveListeners();
   private readonly durations = new Map<Move, number>();
   private readonly resizeObserver: ResizeObserver;
   private readonly onWindowResize = () => this.resize();
@@ -83,7 +85,10 @@ export class CubeView {
 
     this.queue = new MoveQueue(
       (m, done) => this.startMove(m, done),
-      (m) => this.onMoveDone(m),
+      (m) => {
+        this.onMoveDone(m);
+        this.listeners.emit(m);
+      },
     );
 
     window.addEventListener('resize', this.onWindowResize);
@@ -108,6 +113,11 @@ export class CubeView {
     const copy: Move = { face: m.face, turns: m.turns };
     if (opts?.durationMs !== undefined) this.durations.set(copy, opts.durationMs);
     this.queue.enqueue(copy);
+  }
+
+  /** Ouvinte extra de jogadas concluídas (além de `onMoveDone`); devolve a função que o cancela. */
+  addMoveListener(fn: (m: Move) => void): () => void {
+    return this.listeners.add(fn);
   }
 
   setSpeed(ms: number): void {
@@ -183,7 +193,7 @@ export class CubeView {
   private startMove(m: Move, done: () => void): void {
     const duration = this.durations.get(m) ?? this.speed;
     this.durations.delete(m);
-    this.cube.beginTurn(m.face, this.state);
+    this.cube.beginTurn(m, this.state);
     this.running = { move: m, start: performance.now(), duration, done };
     this.cube.setTurnAngle(0);
     if (duration <= 0) this.finishMove();

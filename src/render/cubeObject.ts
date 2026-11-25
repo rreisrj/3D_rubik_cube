@@ -14,7 +14,7 @@ import {
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Face, Move, MoveName } from '../cube/notation';
+import type { Face, Move } from '../cube/notation';
 import { FACE_COLOR, type Color as StickerColor } from '../cube/net';
 import { layerOf, type CubeState, type Vec3 } from '../cube/state';
 
@@ -174,9 +174,9 @@ export class CubeObject {
   }
 
   /** Agrupa as peças da camada da jogada (segundo o estado ANTES da jogada) num pivô na origem. */
-  beginTurn(face: MoveName, before: CubeState): void {
+  beginTurn(m: Move, before: CubeState): void {
     this.endTurn();
-    const { axis, indices } = layerOf(face);
+    const { axis, indices } = layerOf(m.face);
     this.pivot.rotation.set(0, 0, 0);
     before.cubies.forEach((c, i) => {
       if ((indices as number[]).includes(c.pos[axis])) {
