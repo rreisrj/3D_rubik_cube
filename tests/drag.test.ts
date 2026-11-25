@@ -309,6 +309,42 @@ describe('attachDrag: destaque da peça (view e canvas falsos)', () => {
     t.fire('pointermove');
     expect(t.hovers.length).toBe(n);
   });
+  it('pointerleave de outro ponteiro não apaga a peça agarrada pelo dedo ativo', () => {
+    const t = setup(true);
+    t.fire('pointerdown', 100, 100, 'touch'); // pointerId 1
+    const n = t.hovers.length;
+    t.canvas.dispatchEvent(Object.assign(new Event('pointerleave'), { pointerId: 2, pointerType: 'touch', clientX: 0, clientY: 0 }));
+    expect(t.hovers.length).toBe(n);
+    expect(t.last()).toEqual(CELL);
+    t.canvas.dispatchEvent(Object.assign(new Event('pointerleave'), { pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0 }));
+    expect(t.last()).toBeNull();
+  });
+  it('com a entrada travada, pointermove e pointerdown só chamam setHover(null); destravar restaura', () => {
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };
+    (canvas as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    const hovers: Array<Vec3 | null> = [];
+    const view = {
+      canvas,
+      pick: () => ({ face: 'F' as Face, pos: CELL, worldNormal: [0, 0, 1] as Vec3 }),
+      setOrbitEnabled: () => {},
+      worldDirToScreen: (d: Vec3): [number, number] => [d[0] * 100, -d[1] * 100],
+      setHover: (c: Vec3 | null) => hovers.push(c),
+    };
+    let locked = true;
+    attachDrag(view, () => {}, () => locked);
+    const fire = (type: string, pointerType: string) =>
+      canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType, button: 0, clientX: 100, clientY: 100 }));
+    fire('pointermove', 'mouse');
+    fire('pointerdown', 'touch');
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.every((h) => h === null)).toBe(true);
+    fire('pointerup', 'touch');
+    locked = false;
+    hovers.length = 0;
+    fire('pointermove', 'mouse');
+    expect(hovers).toEqual([CELL]);
+  });
   it('view falsa sem setHover continua funcionando', () => {
     const canvas = new EventTarget() as unknown as HTMLCanvasElement;
     (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };

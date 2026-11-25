@@ -13,7 +13,7 @@ import { initLang, onLangChange, t } from './i18n';
 initLang();
 const view = new CubeView(document.getElementById('app')!);
 const controller = new Controller(view);
-attachDrag(view, (m) => controller.userMove(m));
+attachDrag(view, (m) => controller.userMove(m), () => controller.inLesson && controller.inputLocked);
 attachKeys(document, (m) => controller.userMove(m));
 
 // som: só começa no primeiro gesto; sem Web Audio fica mudo sem erro

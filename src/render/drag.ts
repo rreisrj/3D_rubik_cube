@@ -76,7 +76,7 @@ export function moveFromDrag(
 }
 
 /** Liga o arrasto (mouse/toque) sobre o cubo; arrastar o fundo continua girando a câmera. */
-export function attachDrag(view: DragView, onMove: (m: Move) => void): () => void {
+export function attachDrag(view: DragView, onMove: (m: Move) => void, isLocked: () => boolean = () => false): () => void {
   const canvas = view.canvas;
   const prevTouchAction = canvas.style.touchAction;
   canvas.style.touchAction = 'none';
@@ -90,7 +90,8 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void): () => voi
     consumed: boolean;
   } | null = null;
 
-  const hover = (cell: Vec3 | null) => view.setHover?.(cell);
+  // entrada travada (aula em demonstração): o destaque sugeriria uma interação que a jogada rejeitaria
+  const hover = (cell: Vec3 | null) => view.setHover?.(cell && isLocked() ? null : cell);
 
   const finish = () => {
     active = null;
@@ -149,7 +150,11 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void): () => voi
     // sem gesto em curso: só o mouse tem "passar por cima" (no toque, só durante o toque)
     if (e.pointerType === 'mouse') hover(view.pick(e.clientX, e.clientY)?.pos ?? null);
   };
-  const onLeave = () => hover(null);
+  const onLeave = (e: PointerEvent) => {
+    // outro dedo saindo não apaga a peça agarrada pelo dedo ativo
+    if (active && e.pointerId !== active.id) return;
+    hover(null);
+  };
   const onUp = (e: PointerEvent) => {
     if (!active || e.pointerId !== active.id) return;
     decide(e);
