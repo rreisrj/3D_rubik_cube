@@ -1,4 +1,4 @@
-# Simulador de Cubo Mágico (v1: método Fácil)
+# Simulador de Cubo Mágico (v1.1: método Fácil)
 
 Simulador de cubo de Rubik 3x3 no navegador para **aprender a resolver e decorar algoritmos**. Não é um solver. O cubo 3D se comporta como o real, e um painel lateral ensina o método camada por camada, passo a passo, com Demonstrar, Praticar e Decorar para cada algoritmo.
 
@@ -15,14 +15,15 @@ npm run build    # checagem de tipos e build estático em dist/
 
 ## O que dá para fazer
 
-- **Girar camadas arrastando as faces** do cubo. Arrastar o fundo gira a câmera.
+- **Girar camadas arrastando as faces** do cubo, inclusive a **fatia do meio** (arrastar no meio de uma face). Arrastar o fundo gira a câmera. Fatias e giros do cubo inteiro também são animados.
 - **Planificação 2D**, sempre sincronizada com o cubo.
-- **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada depois de embaralhar e para ao resolver.
+- **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada depois de embaralhar e para ao resolver (o chip "Resolvido" aparece mesmo com o cubo girado ou com as fatias do meio mexidas). **Embaralhar é animado** (você vê as jogadas acontecerem, e pode jogar por cima), e **Desfazer também anima** a jogada desfeita, inclusive de fatias.
 - **Painel de passos**:
   - seletor de método por dificuldade (Médio e Difícil aparecem como "em breve");
   - os 7 passos do Fácil, com objetivo e dica;
   - marca manual de "feito", guardada no navegador; o primeiro passo não feito aparece como "próximo";
-  - botão **Verificar passo**, que confere o cubo mostrado agora.
+  - botão **Verificar passo**, que confere o cubo mostrado agora (vale com o cubo girado);
+  - botão **Ver exemplo** em cada passo: mostra a solução do passo num cubo de demonstração e volta sozinho ao seu cubo. Se uma aula estiver aberta, ela é encerrada.
 - Para cada algoritmo:
   - **Demonstrar**: monta o estado inicial do passo e executa o algoritmo em câmera lenta, destacando o movimento atual. Tem Pausar/Continuar, Parar e Repetir. A velocidade escolhida no HUD não muda.
   - **Praticar**: monta o estado inicial e confere cada movimento seu, mostrando o próximo esperado. Um movimento errado é desfeito sozinho e conta como erro. No fim aparece "Algoritmo concluído" com o número de erros. Reiniciar começa de novo.
@@ -31,6 +32,38 @@ npm run build    # checagem de tipos e build estático em dist/
   - As jogadas da aula não contam no contador e não mexem no timer, que fica congelado.
   - "Voltar ao meu cubo" restaura a partida exatamente como estava.
   - Embaralhar ou Resetar durante a aula encerram a aula.
+
+## Teclas
+
+Letra minúscula gira no sentido horário; **Shift + letra** gira no anti-horário. Não funcionam enquanto você digita em um campo, nem com Ctrl, Cmd ou Alt.
+
+| Tecla | Movimento | O que gira |
+| --- | --- | --- |
+| `r` / `l` | R / L | camada direita / esquerda |
+| `u` / `d` | U / D | camada de cima / de baixo |
+| `f` / `b` | F / B | camada da frente / de trás |
+| `m` | M | fatia do meio, entre L e R (sentido de L) |
+| `e` | E | fatia do meio, entre U e D (sentido de D) |
+| `s` | S | fatia do meio, entre F e B (sentido de F) |
+| `x` | x | cubo inteiro, como R |
+| `y` | y | cubo inteiro, como U |
+| `z` | z | cubo inteiro, como F |
+
+Ex.: `Shift+M` faz M'. No toque, arraste a fatia na tela.
+
+## Som
+
+Sons sintetizados no próprio navegador (Web Audio, sem arquivos de áudio): jogada, fatia, desfazer, acerto e erro do Praticar, fim do algoritmo, marcar passo e cubo resolvido. O áudio só começa depois do primeiro clique ou toque na página (regra dos navegadores).
+
+O botão **Som**, sempre visível na barra, liga e silencia; a escolha fica no `localStorage` (`rubik-simulador:audio:v1`) e vale depois de recarregar.
+
+Para ouvir um som isoladamente, no console do navegador (só no `npm run dev`, depois de um clique na página):
+
+```js
+rubik.sound.play('solved')
+```
+
+Eventos: `move`, `slice`, `undo`, `ok`, `wrong`, `done`, `stepYes`, `stepNo`, `stepDone`, `solved`.
 
 ## Convenção de cores e orientação
 
@@ -74,10 +107,12 @@ Se um passo precisar de um verificador novo, adicione o predicado em `src/cube/p
   - Decorar: caixas e fluxo do cartão.
 - `src/ui/`: HUD, painel lateral e progresso dos passos.
 
-## Limitações conhecidas (v1)
+## Limitações conhecidas (v1.1)
 
-- Só o método Fácil tem conteúdo. Médio e Difícil estão marcados como "em breve".
-- Não há giro de fatias do meio (M, E, S) nem rotação do cubo inteiro por gesto (x, y, z). As dicas dizem quando girar o cubo todo, e arrastar no fundo gira só a câmera.
+- Só o método Fácil tem conteúdo. Médio e Difícil continuam marcados como "em breve".
+- Não há dica para o cubo real (por exemplo, indicar a próxima jogada a partir de um cubo físico).
+- Os sons são sintetizados; não há gravações de áudio.
+- O giro do cubo inteiro (x, y, z) é por teclado; arrastar no fundo gira só a câmera.
 - O passo 1 (cruz branca) não tem algoritmo: é intuitivo.
 - Não há detecção automática do passo em que você está. Use "Verificar passo" e a marca de "feito".
 - O treino do Decorar e as marcas de "feito" ficam só neste navegador (`localStorage`), sem sincronização.
