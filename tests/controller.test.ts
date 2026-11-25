@@ -39,6 +39,16 @@ const mk = () => {
 };
 const A = (x: string) => parseAlgorithm(x);
 
+describe('Controller speed', () => {
+  it('guarda a velocidade escolhida (padrão 280) e repassa à view', () => {
+    const { view, c } = mk();
+    expect(c.speedMs).toBe(280);
+    c.setSpeed(600);
+    expect(c.speedMs).toBe(600);
+    expect(view.speed).toBe(600);
+  });
+});
+
 describe('Controller wiring', () => {
   it('user move advances the model and animates the same move', () => {
     const { view, c } = mk();

@@ -4,6 +4,7 @@ import type { pt } from './pt';
 export const en: Record<keyof typeof pt, string> = {
   'app.title': 'Magic Cube Simulator',
   'lang.label': 'Language',
+  'stage.label': "3D cube",
   'lang.en': "English",
   'lang.pt': "Portuguese",
   'hud.moves': "MOVES",

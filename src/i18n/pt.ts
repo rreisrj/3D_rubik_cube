@@ -2,6 +2,7 @@
 export const pt = {
   'app.title': 'Simulador de Cubo Mágico',
   'lang.label': 'Idioma',
+  'stage.label': 'Cubo 3D',
   'lang.en': 'Inglês',
   'lang.pt': 'Português',
   'hud.moves': 'JOGADAS',

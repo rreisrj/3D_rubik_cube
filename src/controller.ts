@@ -70,6 +70,7 @@ export class Controller {
   private stoppedAt: number | null = null;
   private lesson: Lesson | null = null;
   private wasSolved = true;
+  private speed = 280;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -226,7 +227,13 @@ export class Controller {
     this.emit();
   }
 
+  /** Velocidade escolhida pelo usuário (ms por giro); vive aqui para o HUD remontado mostrar a mesma. */
+  get speedMs(): number {
+    return this.speed;
+  }
+
   setSpeed(ms: number): void {
+    this.speed = ms;
     this.view.setSpeed(ms);
   }
 

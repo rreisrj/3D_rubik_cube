@@ -5,13 +5,12 @@ import { METHODS } from './methods';
 import { Decorar } from './practice/decorar';
 import { mountHud } from './ui/hud';
 import { mountPanel } from './ui/panel';
+import { switchLanguage } from './ui/langSwitch';
 import { SoundEngine, unlockOnFirstGesture, wireSound } from './audio/sound';
 import { initLang, onLangChange, t } from './i18n';
 
 // idioma antes de montar qualquer texto (preferência salva ou idioma do navegador)
 initLang();
-document.title = t('app.title');
-
 const view = new CubeView(document.getElementById('app')!);
 const controller = new Controller(view);
 attachDrag(view, (m) => controller.userMove(m));
@@ -35,14 +34,21 @@ function mountApp(): () => void {
     disposeHud();
   };
 }
+/** Textos que ficam no index.html (fora do HUD e do painel): título da página e rótulo do palco. */
+function applyStaticText(): void {
+  document.title = t('app.title');
+  document.getElementById('stage')?.setAttribute('aria-label', t('stage.label'));
+}
+applyStaticText();
 let disposeApp = mountApp();
 onLangChange(() => {
-  controller.exitLesson(); // uma aula em curso (Ver exemplo, Praticar, Decorar) termina de forma limpa; o cubo livre volta como estava
-  disposeApp();
-  document.title = t('app.title');
-  disposeApp = mountApp();
-  // o botão clicado foi recriado: devolve o foco ao botão do idioma ativo
-  document.querySelector<HTMLElement>('.lang-btn[aria-pressed="true"]')?.focus();
+  disposeApp = switchLanguage({
+    exitLesson: () => controller.exitLesson(),
+    disposeApp: () => disposeApp(),
+    mountApp,
+    applyStaticText,
+    focusActiveLangButton: () => document.querySelector<HTMLElement>('.lang-btn[aria-pressed="true"]')?.focus(),
+  });
 });
 
 // Ponto de entrada para depuração/aceite manual (console do navegador).

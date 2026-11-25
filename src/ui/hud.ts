@@ -116,7 +116,7 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
     o.value = String(s.ms);
     select.appendChild(o);
   }
-  select.value = '280';
+  select.value = String(ctl.speedMs); // a escolha vive no controller: sobrevive à remontagem por troca de idioma
   const onSpeed = () => ctl.setSpeed(Number(select.value));
   select.addEventListener('change', onSpeed);
   cleanups.push(() => select.removeEventListener('change', onSpeed));

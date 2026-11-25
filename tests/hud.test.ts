@@ -25,6 +25,7 @@ function fakeController() {
     timerRunning: false,
     session: { history: [] as unknown[] },
     state: createSolved(),
+    speedMs: 280,
     elapsedMs: () => 0,
     subscribe: (fn: () => void) => {
       subs.add(fn);
@@ -33,7 +34,9 @@ function fakeController() {
     scramble: vi.fn(),
     reset: vi.fn(),
     undo: vi.fn(),
-    setSpeed: vi.fn(),
+    setSpeed(ms: number) {
+      this.speedMs = ms;
+    },
     emit: () => subs.forEach((f) => f()),
   };
   return ctl;
@@ -162,5 +165,21 @@ describe('botão de idioma', () => {
     expect(hint).toBeGreaterThan(-1);
     expect(legend).toBe(hint + 1);
     expect(kids[legend].open).toBe(false);
+  });
+});
+
+describe('velocidade e remontagem', () => {
+  it('o seletor mostra a velocidade do controller ao montar (sobrevive à troca de idioma)', () => {
+    const { root, ctl, dispose } = mount('pt');
+    const select = root.find((e) => e.tagName === 'select')!;
+    expect(select.value).toBe('280');
+    select.value = '600';
+    select.dispatch('change');
+    expect(ctl.speedMs).toBe(600);
+    dispose();
+    setLang('en');
+    const root2 = new FakeEl('div');
+    mountHud(root2 as unknown as HTMLElement, ctl as unknown as Controller);
+    expect(root2.find((e) => e.tagName === 'select')!.value).toBe('600');
   });
 });

@@ -162,6 +162,14 @@ describe('setLang', () => {
   });
 });
 
+describe('rótulo do palco', () => {
+  it('existe nos dois idiomas', () => {
+    expect(t('stage.label')).toBe('Cubo 3D');
+    setLang('en');
+    expect(t('stage.label')).toBe('3D cube');
+  });
+});
+
 describe('completude dos dicionários', () => {
   const markers = (s: string) => [...s.matchAll(/\{[^}]+\}/g)].map((m) => m[0]).sort();
   const enRec = en as Record<string, string>;
