@@ -24,6 +24,7 @@
 }
 
 .levels { display: flex; gap: 8px; flex-wrap: wrap; }
+.level-group { display: contents; }
 .level { display: inline-flex; align-items: center; gap: 6px; }
 .level[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); font-weight: 600; }
 .badge { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 999px; padding: 1px 7px; }

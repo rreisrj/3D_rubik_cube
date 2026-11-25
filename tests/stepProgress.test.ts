@@ -5,6 +5,7 @@ import { createSolved } from '../src/cube/state';
 import { parseAlgorithm } from '../src/cube/notation';
 import { FACIL } from '../src/methods/facil';
 import type { Storage } from '../src/practice/decorar';
+import { initLang, setLang } from '../src/i18n';
 
 class Mem implements Storage {
   m = new Map<string, string>();
@@ -86,6 +87,26 @@ describe('verifyStep ("Verificar passo")', () => {
     expect(verifyStep(c, 'solvedState')).toEqual({ ok: true, text: 'Sim, este passo está pronto (no seu cubo)' });
     c.exitLesson();
     expect(verifyStep(c, 'solvedState').text).toBe('Sim, este passo está pronto');
+  });
+
+  it('o texto vem do idioma ativo no momento da chamada (en)', () => {
+    initLang({ storage: null, nav: { language: 'pt-BR' } });
+    const c = new Controller(fakeView, () => 0);
+    c.loadScrambled(parseAlgorithm('R'));
+    setLang('en');
+    try {
+      expect(verifyStep(c, 'solvedState')).toEqual({ ok: false, text: 'Not yet' });
+      c.enterLesson(createSolved());
+      expect(verifyStep(c, 'solvedState')).toEqual({ ok: false, text: 'Not yet (on your cube)' });
+      c.exitLesson();
+      c.reset();
+      expect(verifyStep(c, 'solvedState').text).toBe('Yes, this step is done');
+      c.enterLesson(createSolved());
+      expect(verifyStep(c, 'solvedState').text).toBe('Yes, this step is done (on your cube)');
+      c.exitLesson();
+    } finally {
+      initLang({ storage: null, nav: { language: 'pt-BR' } });
+    }
   });
 
   it('o cubo do usuário resolvido mas girado (x, y via jogadas) conta como pronto; com M não', () => {

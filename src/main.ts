@@ -34,10 +34,11 @@ function mountApp(): () => void {
     disposeHud();
   };
 }
-/** Textos que ficam no index.html (fora do HUD e do painel): título da página e rótulo do palco. */
+/** Textos que ficam no index.html (fora do HUD e do painel): título da página e rótulos do palco e do painel. */
 function applyStaticText(): void {
   document.title = t('app.title');
   document.getElementById('stage')?.setAttribute('aria-label', t('stage.label'));
+  document.getElementById('panel')?.setAttribute('aria-label', t('panel.label'));
 }
 applyStaticText();
 let disposeApp = mountApp();

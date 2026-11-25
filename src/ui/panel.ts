@@ -3,16 +3,26 @@ import { formatAlgorithm, parseAlgorithm, type Move } from '../cube/notation';
 import { applyAlgorithm, createSolved, type CubeState } from '../cube/state';
 import type { Controller } from '../controller';
 import type { AlgorithmDef, Level, MethodDef, StepDef } from '../methods/types';
-import { stageOf, type Stage } from '../practice/decorar';
 import { DecorarFlow, type DecorarLike } from '../practice/decorarFlow';
 import { demoSteps, notationCursor } from '../practice/demo';
-import { DemoPlayer, type DemoStatus } from '../practice/demoPlayer';
+import { DemoPlayer } from '../practice/demoPlayer';
 import { ExampleRunner } from '../practice/exampleRunner';
 import { PracticeSession } from '../practice/practice';
 import { bindPractice, type PracticeEvent } from '../practice/practiceBinding';
 import { NullSound, type SoundEvent, type SoundPlayer } from '../audio/sound';
-import { tAlg, tMethod, tStep } from '../i18n/methods';
+import { t } from '../i18n';
+import { tAlg, tLevel, tMethod, tStep } from '../i18n/methods';
 import { button, el } from './dom';
+import {
+  decorarKind,
+  decorarResultText,
+  errorsText,
+  notationAria,
+  playbackStatus,
+  practiceStatus,
+  repsText,
+  trainMeta,
+} from './panelText';
 import { StepProgress, verifyStep } from './stepProgress';
 
 /** Duração de cada giro na demonstração (câmera lenta). Não mexe na velocidade escolhida pelo usuário. */
@@ -31,15 +41,9 @@ export interface PanelDeps {
   sound?: SoundPlayer;
 }
 
-const LEVELS: { nivel: Level; label: string }[] = [
-  { nivel: 'facil', label: 'Fácil' },
-  { nivel: 'medio', label: 'Médio' },
-  { nivel: 'dificil', label: 'Difícil' },
-];
-const STAGE_LABEL: Record<Stage, string> = { notacao: 'Notação', nome: 'Nome', memoria: 'De memória' };
+const LEVELS: Level[] = ['facil', 'medio', 'dificil'];
 
 const setupState = (alg: AlgorithmDef): CubeState => applyAlgorithm(createSolved(), parseAlgorithm(alg.setup));
-const moveText = (m: Move): string => formatAlgorithm([m]);
 
 /**
  * Linha de notação com o token `current` destacado e os anteriores como feitos
@@ -49,7 +53,7 @@ function renderTokens(box: HTMLElement, text: string, current: number | null): v
   const tokens = text.trim().split(/\s+/);
   box.replaceChildren();
   const line = el('div', tokens.length > 12 ? 'notation long' : 'notation');
-  line.setAttribute('aria-label', `Notação: ${text}`);
+  line.setAttribute('aria-label', notationAria(text));
   tokens.forEach((t, i) => {
     const s = el('span', 'tok', t);
     if (current === null || (current >= 0 && i < current)) s.classList.add('done');
@@ -67,15 +71,7 @@ function renderNotation(box: HTMLElement, alg: AlgorithmDef, index: number | nul
   const cur = index === null ? null : notationCursor(alg, index);
   renderTokens(box, alg.notacao, index === null ? null : cur ? cur.token : -1);
   const reps = alg.repeticoes ?? 1;
-  if (reps > 1) box.appendChild(el('div', 'reps', cur ? `Repetição ${cur.rep} de ${reps}` : `${reps} repetições`));
-}
-
-/** Texto de status de uma reprodução (Demonstrar e Ver exemplo). */
-function playbackStatus(st: DemoStatus, cur: number, moves: Move[], doneText: string, stoppedText: string): string {
-  if (st === 'done') return doneText;
-  if (st === 'stopped') return stoppedText;
-  if (st === 'paused') return 'Pausado.';
-  return `Movimento ${cur + 1} de ${moves.length}: ${moveText(moves[cur])}`;
+  if (reps > 1) box.appendChild(el('div', 'reps', repsText(cur ? cur.rep : null, reps)));
 }
 
 export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
@@ -106,7 +102,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   const methodsCard = el('section', 'pcard methods');
   const activityCard = el('section', 'pcard activity');
   activityCard.hidden = true;
-  activityCard.setAttribute('aria-label', 'Atividade em curso');
+  activityCard.setAttribute('aria-label', t('act.label'));
   const stepsCard = el('section', 'pcard steps');
   const trainCard = el('section', 'pcard training');
   panel.append(methodsCard, activityCard, stepsCard, trainCard);
@@ -114,12 +110,16 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
 
   // ---------- seletor de método ----------
   const renderMethods = () => {
-    methodsCard.replaceChildren(el('h2', 'ptitle', 'Método'));
+    methodsCard.replaceChildren(el('h2', 'ptitle', t('panel.methods')));
     const row = el('div', 'levels');
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', 'Dificuldade');
+    row.setAttribute('aria-label', t('panel.levels'));
     for (const lv of LEVELS) {
-      for (const m of deps.methods.filter((x) => x.nivel === lv.nivel)) {
+      const group = el('div', 'level-group'); // display: contents; só dá nome acessível ao nível
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', tLevel(lv));
+      row.appendChild(group);
+      for (const m of deps.methods.filter((x) => x.nivel === lv)) {
         const b = button(tMethod(m), 'level', () => {
           method = m;
           renderMethods();
@@ -128,10 +128,10 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
         b.setAttribute('aria-pressed', String(m === method));
         if (!m.disponivel) {
           b.disabled = true;
-          b.appendChild(el('span', 'badge soon', 'em breve'));
-          b.setAttribute('aria-label', `${tMethod(m)} (em breve)`);
+          b.appendChild(el('span', 'badge soon', t('badge.soon')));
+          b.setAttribute('aria-label', t('method.soon.aria', { name: tMethod(m) }));
         }
-        row.appendChild(b);
+        group.appendChild(b);
       }
     }
     methodsCard.appendChild(row);
@@ -141,9 +141,9 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   const verifyMsgs: HTMLElement[] = [];
   const renderSteps = () => {
     verifyMsgs.length = 0;
-    stepsCard.replaceChildren(el('h2', 'ptitle', `Passos · ${tMethod(method)}`));
+    stepsCard.replaceChildren(el('h2', 'ptitle', t('panel.steps', { method: tMethod(method) })));
     if (method.passos.length === 0) {
-      stepsCard.appendChild(el('p', 'muted', 'Conteúdo em breve.'));
+      stepsCard.appendChild(el('p', 'muted', t('panel.steps.empty')));
       return;
     }
     const next = progress.nextStep(method);
@@ -153,11 +153,11 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       if (step.id === next) li.classList.add('is-next');
       const head = el('div', 'step-head');
       head.append(el('span', 'step-num', String(i + 1)), el('h3', 'step-title', tStep(step, 'titulo')));
-      if (step.id === next) head.appendChild(el('span', 'badge next', 'próximo'));
+      if (step.id === next) head.appendChild(el('span', 'badge next', t('badge.next')));
       li.appendChild(head);
       li.appendChild(el('p', 'objective', tStep(step, 'objetivo')));
       const det = el('details', 'dica');
-      det.append(el('summary', '', 'Dica'), el('p', '', tStep(step, 'dica')));
+      det.append(el('summary', '', t('step.hint')), el('p', '', tStep(step, 'dica')));
       li.appendChild(det);
 
       const actions = el('div', 'step-actions');
@@ -172,30 +172,30 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
         stepsCard.querySelector<HTMLInputElement>(`input[data-step="${step.id}"]`)?.focus();
       });
       cb.dataset.step = step.id;
-      cb.setAttribute('aria-label', `Marcar passo ${i + 1} como feito`);
-      lab.append(cb, document.createTextNode(' Feito'));
+      cb.setAttribute('aria-label', t('step.done.aria', { n: i + 1 }));
+      lab.append(cb, document.createTextNode(` ${t('step.done')}`));
       const msg = el('span', 'verify-msg');
       msg.setAttribute('aria-live', 'polite');
       verifyMsgs.push(msg);
-      const vb = button('Verificar passo', 'small', () => {
+      const vb = button(t('step.verify'), 'small', () => {
         // sempre o cubo do usuário, mesmo durante uma aula
         const { ok, text } = verifyStep(ctl, step.verificador);
         msg.textContent = text;
         msg.className = 'verify-msg ' + (ok ? 'yes' : 'no');
         sound.play(ok ? 'stepYes' : 'stepNo');
       }, signal);
-      vb.setAttribute('aria-label', `Verificar passo ${i + 1}: ${tStep(step, 'titulo')}`);
+      vb.setAttribute('aria-label', t('step.verify.aria', { n: i + 1, title: tStep(step, 'titulo') }));
       const exKey = `example:${step.id}`;
-      const xb = button('Ver exemplo', 'small', () => {
+      const xb = button(t('step.example'), 'small', () => {
         origin = exKey;
         startExample(step);
       }, signal);
       xb.dataset.origin = exKey;
-      xb.setAttribute('aria-label', `Ver exemplo: ${tStep(step, 'titulo')}`);
+      xb.setAttribute('aria-label', t('step.example.aria', { title: tStep(step, 'titulo') }));
       actions.append(lab, vb, xb, msg);
       li.appendChild(actions);
 
-      if (step.algoritmos.length === 0) li.appendChild(el('p', 'muted', 'Sem algoritmo: resolva com intuição seguindo a dica.'));
+      if (step.algoritmos.length === 0) li.appendChild(el('p', 'muted', t('step.noAlg')));
       else {
         const algs = el('ul', 'alg-list');
         for (const a of step.algoritmos) {
@@ -212,12 +212,12 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
               fn();
             }, signal);
             b.dataset.origin = key;
-            b.setAttribute('aria-label', `${label}: ${tAlg(a)}`);
+            b.setAttribute('aria-label', t('alg.button.aria', { label, name: tAlg(a) }));
             bs.appendChild(b);
           };
-          mk('Demonstrar', 'demo', () => startDemo(a));
-          mk('Praticar', 'practice', () => startPractice(a));
-          mk('Decorar', 'decorar', () => startDecorar(a.id));
+          mk(t('alg.demo'), 'demo', () => startDemo(a));
+          mk(t('alg.practice'), 'practice', () => startPractice(a));
+          mk(t('alg.decorar'), 'decorar', () => startDecorar(a.id));
           ai.appendChild(bs);
           algs.appendChild(ai);
         }
@@ -230,8 +230,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
 
   // ---------- meu treino ----------
   const renderTraining = () => {
-    trainCard.replaceChildren(el('h2', 'ptitle', 'Meu treino'));
-    const train = button('Treinar o próximo', 'primary small', () => {
+    trainCard.replaceChildren(el('h2', 'ptitle', t('train.title')));
+    const train = button(t('train.next'), 'primary small', () => {
       origin = 'train';
       startDecorar();
     }, signal);
@@ -243,7 +243,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       const li = el('li', 'train-item');
       li.appendChild(el('span', 'train-name', info ? tAlg(info.alg) : c.id));
       li.appendChild(
-        el('span', 'train-meta', `Caixa ${c.box} · ${STAGE_LABEL[stageOf(c.box)]} · ${c.hits} acerto${c.hits === 1 ? '' : 's'} · ${c.misses} erro${c.misses === 1 ? '' : 's'}`),
+        el('span', 'train-meta', trainMeta(c)),
       );
       ul.appendChild(li);
     }
@@ -276,7 +276,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     activityCard.appendChild(el('div', 'act-kind', label));
     activityCard.appendChild(el('h2', 'act-title', title));
     // a câmera volta à vista padrão ao abrir a aula; a notação é sempre nesta orientação
-    activityCard.appendChild(el('p', 'act-orient', 'Verde na frente, amarelo em cima'));
+    activityCard.appendChild(el('p', 'act-orient', t('act.orient')));
     const notation = el('div', 'act-notation');
     const status = el('p', 'act-status');
     status.setAttribute('aria-live', 'polite');
@@ -290,7 +290,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     b.focus({ preventScroll: true });
   };
   const exitButton = () =>
-    button('Voltar ao meu cubo', 'small', () => {
+    button(t('act.back'), 'small', () => {
       const back = origin;
       ctl.exitLesson();
       origin = null;
@@ -303,34 +303,28 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     ctl.inputLocked = true;
     const player = new DemoPlayer(demoSteps(alg), (m) => ctl.lessonMove(m, DEMO_MOVE_MS));
     activity = { kind: 'demo', alg, player };
-    const f = frame('Demonstração', tAlg(alg));
-    const pause = button('Pausar', 'small', () => {
+    const f = frame(t('act.demo'), tAlg(alg));
+    const pause = button(t('act.pause'), 'small', () => {
       if (player.status === 'playing') player.pause();
       else player.play();
       update();
     }, signal);
-    const stop = button('Parar', 'small', () => {
+    const stop = button(t('act.stop'), 'small', () => {
       player.stop();
       ctl.inputLocked = false;
       update();
     }, signal);
-    const replay = button('Repetir', 'small', () => startDemo(alg), signal);
+    const replay = button(t('act.replay'), 'small', () => startDemo(alg), signal);
     f.buttons.append(pause, stop, replay, exitButton());
     update = () => {
       const st = player.status;
       const cur = player.current;
       renderNotation(f.notation, alg, st === 'done' ? null : cur >= 0 ? cur : null);
-      pause.textContent = st === 'playing' ? 'Pausar' : 'Continuar';
+      pause.textContent = t(st === 'playing' ? 'act.pause' : 'act.resume');
       pause.disabled = st === 'done' || st === 'stopped';
       stop.disabled = st === 'done' || st === 'stopped';
       if (st === 'done' || st === 'stopped') ctl.inputLocked = false;
-      f.status.textContent = playbackStatus(
-        st,
-        cur,
-        player.moves,
-        'Demonstração concluída. Use Repetir para ver de novo.',
-        'Demonstração parada.',
-      );
+      f.status.textContent = playbackStatus('demo', st, cur, player.moves);
     };
     player.play();
     update();
@@ -358,8 +352,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     if (!player) return;
     activity = { kind: 'example', step };
     const solucao = formatAlgorithm(player.moves);
-    const f = frame('Exemplo', `Exemplo: ${tStep(step, 'titulo')}`);
-    const pause = button('Pausar', 'small', () => {
+    const f = frame(t('act.example'), t('act.example.title', { title: tStep(step, 'titulo') }));
+    const pause = button(t('act.pause'), 'small', () => {
       if (player.status === 'playing') examples.pause();
       else examples.resume();
     }, signal);
@@ -369,27 +363,15 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       const st = player.status;
       const cur = player.current;
       renderTokens(f.notation, solucao, st === 'done' ? null : cur);
-      pause.textContent = st === 'playing' ? 'Pausar' : 'Continuar';
+      pause.textContent = t(st === 'playing' ? 'act.pause' : 'act.resume');
       const off = st === 'done' || st === 'stopped';
       // desabilitar o botão focado jogaria o foco no body; passa ao "Voltar" para devolvê-lo ao sair
       if (off && document.activeElement === pause) exit.focus({ preventScroll: true });
       pause.disabled = off;
-      f.status.textContent = playbackStatus(st, cur, player.moves, 'Exemplo concluído. Voltando ao seu cubo…', 'Exemplo parado.');
+      f.status.textContent = playbackStatus('example', st, cur, player.moves);
     };
     update();
     reveal(pause);
-  };
-
-  const practiceStatus = (e: PracticeEvent | null, practice: PracticeSession, showNotation: boolean): string => {
-    if (!e) return showNotation && practice.expected ? `Faça: ${moveText(practice.expected)}` : 'Faça o algoritmo no cubo.';
-    if (e.kind === 'wrong')
-      return showNotation && practice.expected
-        ? `${moveText(e.move)} não era o esperado; desfeito. Faça: ${moveText(practice.expected)}`
-        : `${moveText(e.move)} não era o esperado; o movimento foi desfeito.`;
-    if (e.kind === 'done') return `Algoritmo concluído! Erros: ${e.errors}.`;
-    if (e.kind === 'undo')
-      return showNotation && practice.expected ? `Desfeito. Faça: ${moveText(practice.expected)}` : 'Desfeito.';
-    return showNotation && practice.expected ? `Certo. Próximo: ${moveText(practice.expected)}` : 'Certo.';
   };
 
   const startPractice = (alg: AlgorithmDef) => {
@@ -406,15 +388,15 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       }),
       onExit: onLessonExit,
     });
-    const f = frame('Praticar', tAlg(alg));
+    const f = frame(t('act.practice'), tAlg(alg));
     const errors = el('p', 'act-errors');
     f.status.before(errors);
-    const restart = button('Reiniciar', 'small', () => startPractice(alg), signal);
+    const restart = button(t('act.restart'), 'small', () => startPractice(alg), signal);
     f.buttons.append(restart, exitButton());
     update = () => {
       renderNotation(f.notation, alg, practice.position);
-      errors.textContent = `Erros: ${practice.errors}`;
-      f.status.textContent = practiceStatus(last, practice, true);
+      errors.textContent = errorsText(practice.errors);
+      f.status.textContent = practiceStatus(last, practice.expected, true);
       f.status.classList.toggle('good', last?.kind === 'done');
       f.status.classList.toggle('bad', last?.kind === 'wrong');
     };
@@ -444,39 +426,37 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       }),
       onExit: onLessonExit,
     });
-    const f = frame(`Decorar · ${STAGE_LABEL[card.stage]} (caixa ${card.box})`, tAlg(alg));
+    const f = frame(decorarKind(card.stage, card.box), tAlg(alg));
     const hint = el('p', 'act-hint');
-    if (card.stage === 'nome') hint.textContent = `Objetivo: ${tStep(step, 'objetivo')}`;
+    if (card.stage === 'nome') hint.textContent = t('act.goal', { text: tStep(step, 'objetivo') });
     f.notation.before(hint);
     const errors = el('p', 'act-errors');
     f.status.before(errors);
-    const peek = button('Ver notação', 'small', () => {
+    const peek = button(t('act.peek'), 'small', () => {
       flow.peek();
       update();
     }, signal);
-    peek.setAttribute('aria-label', 'Ver notação (conta como erro)');
-    const skip = button('Pular', 'small', () => {
+    peek.setAttribute('aria-label', t('act.peek.aria'));
+    const skip = button(t('act.skip'), 'small', () => {
       flow.skip();
       renderTraining();
       update();
     }, signal);
-    skip.setAttribute('aria-label', 'Pular (conta como erro)');
-    const nextB = button('Próximo', 'primary small', () => startDecorar(), signal);
+    skip.setAttribute('aria-label', t('act.skip.aria'));
+    const nextB = button(t('act.next'), 'primary small', () => startDecorar(), signal);
     f.buttons.append(peek, skip, nextB, exitButton());
     update = () => {
       const visible = flow.notationVisible;
       if (visible) renderNotation(f.notation, alg, practice.position);
-      else f.notation.replaceChildren(el('div', 'notation hidden-notation', 'Notação escondida: faça de memória.'));
+      else f.notation.replaceChildren(el('div', 'notation hidden-notation', t('act.hidden')));
       peek.hidden = visible || flow.phase !== 'card';
       skip.hidden = flow.phase !== 'card';
       nextB.hidden = flow.phase !== 'result';
-      errors.textContent = `Erros: ${practice.errors}${flow.peeked ? ' · espiou a notação' : ''}`;
+      errors.textContent = errorsText(practice.errors, flow.peeked);
       const r = flow.result;
       if (r) {
-        f.status.textContent = r.correct
-          ? `Acertou! Algoritmo concluído sem erros. ${card.box >= 3 ? 'Continua na caixa 3.' : `Sobe para a caixa ${card.box + 1}.`}`
-          : `Não valeu desta vez (${r.errors > 0 ? `${r.errors} erro${r.errors === 1 ? '' : 's'}` : r.peeked ? 'espiou a notação' : 'pulou'}). Volta para a caixa 1.`;
-      } else f.status.textContent = practiceStatus(last, practice, visible);
+        f.status.textContent = decorarResultText(r, card.box);
+      } else f.status.textContent = practiceStatus(last, practice.expected, visible);
       f.status.classList.toggle('good', !!r?.correct);
       f.status.classList.toggle('bad', (r !== null && !r.correct) || last?.kind === 'wrong');
     };

@@ -170,6 +170,14 @@ describe('rótulo do palco', () => {
   });
 });
 
+describe('rótulo do painel', () => {
+  it('existe nos dois idiomas', () => {
+    expect(t('panel.label')).toBe('Método, passos e treino');
+    setLang('en');
+    expect(t('panel.label')).toBe('Method, steps and practice');
+  });
+});
+
 describe('completude dos dicionários', () => {
   const markers = (s: string) => [...s.matchAll(/\{[^}]+\}/g)].map((m) => m[0]).sort();
   const enRec = en as Record<string, string>;
