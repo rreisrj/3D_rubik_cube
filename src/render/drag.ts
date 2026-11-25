@@ -148,7 +148,8 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void, isLocked: 
       return;
     }
     // sem gesto em curso: só o mouse tem "passar por cima" (no toque, só durante o toque)
-    if (e.pointerType === 'mouse') hover(view.pick(e.clientX, e.clientY)?.pos ?? null);
+    // com um botão apertado sobre o fundo o usuário está orbitando a câmera: sem destaque
+    if (e.pointerType === 'mouse' && !e.buttons) hover(view.pick(e.clientX, e.clientY)?.pos ?? null);
   };
   const onLeave = (e: PointerEvent) => {
     // outro dedo saindo não apaga a peça agarrada pelo dedo ativo

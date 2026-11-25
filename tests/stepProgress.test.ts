@@ -17,6 +17,23 @@ class Mem implements Storage {
   }
 }
 
+describe('StepProgress sem storage utilizável', () => {
+  it('uma instância compartilhada entre duas montagens guarda as marcas em memória (troca de idioma)', () => {
+    const broken: Storage = {
+      getItem() {
+        throw new Error('storage indisponível');
+      },
+      setItem() {
+        throw new Error('storage indisponível');
+      },
+    };
+    const shared = new StepProgress(broken);
+    shared.setDone('facil', 'cruz-branca', true); // primeira montagem
+    expect(shared.isDone('facil', 'cruz-branca')).toBe(true); // segunda montagem, mesma instância
+    expect(new StepProgress(broken).isDone('facil', 'cruz-branca')).toBe(false); // uma instância nova perderia a marca
+  });
+});
+
 describe('StepProgress (marca manual de "feito")', () => {
   it('nothing is done by default; the next step is the first', () => {
     const p = new StepProgress(new Mem());

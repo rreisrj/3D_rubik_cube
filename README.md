@@ -41,8 +41,8 @@ npm run preview  # serve o dist/ já gerado, para conferir o build de produção
 ## Novidades da v1.2
 
 - **Destaque da peça sob o ponteiro**: ao passar o mouse numa peça, ela acende, seja centro, aresta ou quina; no toque, a peça agarrada fica acesa durante o arrasto e o destaque apaga quando a camada gira. Em aulas travadas (por exemplo, durante o Demonstrar) não há destaque.
-- **Legenda da notação**: abaixo da dica de teclas há uma legenda recolhível (abre e fecha com Enter ou Espaço, pelo teclado) que explica `R L U D F B`, `'`, `2`, `M E S` e `x y z`.
-- **Português e inglês**: o botão **EN | PT** troca o idioma de todo o painel, do HUD, das dicas e das aulas. A escolha fica no `localStorage` (`rubik-simulador:lang:v1`) e vale depois de recarregar; na primeira visita, vale o idioma do navegador (português se for `pt`, senão inglês). Trocar o idioma mantém o cubo, o contador, o timer e a velocidade, e encerra com limpeza uma aula em curso.
+- **Legenda da notação**: abaixo da dica de teclas há uma legenda recolhível (abre e fecha com Enter ou Espaço, pelo teclado; a lista abre num painel acima da barra, sem empurrá-la sobre o cubo, e fecha também com Esc ou ao tocar fora) que explica `R L U D F B`, `'`, `2`, `M E S` e `x y z`.
+- **Português e inglês**: o botão **EN | PT** troca o idioma de todo o painel, do HUD, das dicas e das aulas. A escolha fica no `localStorage` (`rubik-simulador:lang:v1`) e vale depois de recarregar; na primeira visita, vale o idioma do navegador (inglês se for `en`, senão português). Trocar o idioma mantém o cubo, o contador, o timer e a velocidade, e encerra com limpeza uma aula em curso.
 - **Instruções do método Fácil reescritas**: cada passo tem três blocos, "Como segurar", "O que fazer" e "Pronto quando". O passo 1 parte da margarida, e o "Ver exemplo" acompanha o texto.
 
 ## Teclas

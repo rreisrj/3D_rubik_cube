@@ -145,7 +145,7 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
   const hint = el('div', 'key-hint', t('hud.keys'));
   hint.title = t('hud.keys.title');
   bar.appendChild(hint);
-  renderLegend(bar);
+  cleanups.push(renderLegend(bar));
 
   hud.append(stats, net, bar);
   root.appendChild(hud);

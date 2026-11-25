@@ -328,7 +328,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       const st = player.status;
       const cur = player.current;
       renderNotation(f.notation, alg, st === 'done' ? null : cur >= 0 ? cur : null);
-      pause.textContent = t(st === 'playing' ? 'act.pause' : 'act.resume');
+      pause.textContent = t(st === 'paused' ? 'act.resume' : 'act.pause');
       pause.disabled = st === 'done' || st === 'stopped';
       stop.disabled = st === 'done' || st === 'stopped';
       if (st === 'done' || st === 'stopped') ctl.inputLocked = false;
@@ -371,7 +371,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       const st = player.status;
       const cur = player.current;
       renderTokens(f.notation, solucao, st === 'done' ? null : cur);
-      pause.textContent = t(st === 'playing' ? 'act.pause' : 'act.resume');
+      pause.textContent = t(st === 'paused' ? 'act.resume' : 'act.pause');
       const off = st === 'done' || st === 'stopped';
       // desabilitar o botão focado jogaria o foco no body; passa ao "Voltar" para devolvê-lo ao sair
       if (off && document.activeElement === pause) exit.focus({ preventScroll: true });

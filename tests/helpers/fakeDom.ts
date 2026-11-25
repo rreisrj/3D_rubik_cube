@@ -132,6 +132,14 @@ export class FakeEl {
   click() {
     this.dispatch('click');
   }
+  focused = 0;
+  focus() {
+    this.focused++;
+  }
+  /** O próprio nó ou um descendente. */
+  contains(n: FakeEl | null): boolean {
+    return n !== null && (n === this || this.all().includes(n));
+  }
   /** Todos os descendentes (profundidade), sem incluir o próprio. */
   all(): FakeEl[] {
     return this.children.flatMap((c) => [c, ...c.all()]);
@@ -157,8 +165,12 @@ export class FakeEl {
 }
 
 /** Instala `document` falso no global; devolve a função que o remove. */
-export function installFakeDom(): { doc: { documentElement: FakeEl; title: string }; restore: () => void } {
+export function installFakeDom(): { doc: { documentElement: FakeEl; title: string; dispatch: (t: string, e?: unknown) => void }; restore: () => void } {
+  const events = new FakeEl('events');
   const doc = {
+    addEventListener: (t: string, fn: Listener) => events.addEventListener(t, fn),
+    removeEventListener: (t: string, fn: Listener) => events.removeEventListener(t, fn),
+    dispatch: (t: string, e?: unknown) => events.dispatch(t, e),
     documentElement: new FakeEl('html'),
     title: '',
     createElement: (tag: string) => new FakeEl(tag),

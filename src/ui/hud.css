@@ -56,7 +56,15 @@
 .legend summary { cursor: pointer; display: inline-block; font-size: 11px; letter-spacing: 0.06em; opacity: 0.85; padding: 2px 6px; border-radius: 8px; }
 .legend summary:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
 .legend summary:focus-visible { outline: 2px solid #9db8ff; outline-offset: 2px; }
-.legend-list { list-style: none; margin: 6px 0 0; padding: 0; text-align: left; display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px; align-items: baseline; max-width: 560px; line-height: 1.35; }
+.legend-list {
+  list-style: none; margin: 0; padding: 10px 14px; text-align: left; display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px;
+  align-items: baseline; line-height: 1.35; box-sizing: border-box; width: max-content; max-width: min(560px, calc(100vw - 24px));
+  /* popover acima da barra (a barra é o bloco de referência): não empurra a barra para cima sobre o cubo */
+  position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 2;
+  max-height: min(35vh, 220px); overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(20, 32, 66, 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
 .legend-row { display: contents; }
 .legend-row kbd { font: inherit; font-weight: 700; letter-spacing: 0.1em; text-align: center; padding: 1px 6px; border-radius: 6px; white-space: nowrap; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2); }
 .key-hint { flex: 1 0 100%; text-align: center; font-size: 11px; letter-spacing: 0.06em; opacity: 0.7; }
@@ -74,9 +82,14 @@
   .net-title { display: none; }
   .net-grid { grid-template-columns: repeat(12, 8px); grid-template-rows: repeat(9, 8px); gap: 1px; }
   .stats { top: 10px; left: 10px; padding: 8px 10px; min-width: 0; border-radius: 14px; }
-  .title { font-size: 11px; }
-  .stats-head { margin-bottom: 4px; gap: 8px; }
-  .stat-row { gap: 12px; }
+  /* cartão compacto e estreito (a planificação ocupa o canto direito): contadores numa linha; estado e EN|PT na de baixo,
+     sem o título (decorativo), para o alvo de 44px do idioma não empurrar o cartão para cima do cubo */
+  .stats { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: start; column-gap: 8px; }
+  .stats-head { display: contents; }
+  .title { display: none; }
+  .stat-row { grid-column: 1 / -1; grid-row: 1; gap: 12px; }
+  .chip { grid-column: 1; grid-row: 2; justify-self: start; }
+  .lang { grid-column: 2; grid-row: 2; }
   .stat-value { font-size: 16px; }
   .chip { margin-top: 4px; font-size: 10px; }
   .toolbar { bottom: 10px; gap: 6px; padding: 6px 8px; flex-wrap: nowrap; border-radius: 14px; }
@@ -85,16 +98,14 @@
   /* só o ícone na barra estreita; "Som" continua como nome acessível */
   .sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* a barra numa linha já ocupa a largura do celular: o Som flutua logo acima dela, no canto direito */
-  /* a legenda também flutua acima da barra, no canto esquerdo, e abre para cima */
+  /* o título da legenda flutua acima da barra, no canto esquerdo; a lista abre num popover acima dele (e do Som), sem cobri-los */
   .legend {
-    position: absolute; left: 0; bottom: calc(100% + 8px); flex: none; max-width: calc(100vw - 92px);
-    max-height: calc(56dvh - 210px); overflow-y: auto; overscroll-behavior: contain; font-size: 11px;
+    position: absolute; left: 0; bottom: calc(100% + 8px); flex: none; font-size: 11px;
     background: rgba(20, 32, 66, 0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 0 4px; text-align: left;
   }
   .legend summary { min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px; }
-  .legend[open] { padding-bottom: 8px; }
-  .legend-list { grid-template-columns: 1fr; gap: 2px; }
+  .legend-list { left: 0; transform: none; max-width: calc(100vw - 20px); grid-template-columns: 1fr; gap: 2px; }
   .legend-row { display: grid; grid-template-columns: 1fr; gap: 2px; margin-bottom: 4px; }
   .legend-row kbd { justify-self: start; }
   .toolbar button.sound {

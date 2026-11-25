@@ -234,6 +234,13 @@ describe('attachDrag: destaque da peça (view e canvas falsos)', () => {
     t.fire('pointermove', 5, 5);
     expect(t.last()).toBeNull();
   });
+  it('mouse com botão apertado sobre o fundo (órbita da câmera) não acende; sem botão acende', () => {
+    const t = setup(true);
+    t.canvas.dispatchEvent(Object.assign(new Event('pointermove'), { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 100, clientY: 100 }));
+    expect(t.hovers).toEqual([]);
+    t.canvas.dispatchEvent(Object.assign(new Event('pointermove'), { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 100, clientY: 100 }));
+    expect(t.last()).toEqual(CELL);
+  });
   it('pointermove de toque sem arrasto ativo não acende nada', () => {
     const t = setup(true);
     t.fire('pointermove', 100, 100, 'touch');

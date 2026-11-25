@@ -151,6 +151,10 @@ describe('literalsOf (o próprio detector)', () => {
 const sources: Record<string, string> = {
   ...import.meta.glob<string>('../src/ui/*.ts', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob<string>('../src/practice/*.ts', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../src/methods/*.ts', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../src/render/*.ts', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../src/audio/*.ts', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../src/main.ts', { query: '?raw', import: 'default', eager: true }),
 };
 const files = Object.keys(sources).map((k) => k.replace('../', ''));
 

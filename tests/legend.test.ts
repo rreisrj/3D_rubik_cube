@@ -43,6 +43,29 @@ describe('renderLegend', () => {
     });
   });
 
+  it('Escape fecha a legenda aberta e devolve o foco ao título; um clique fora também fecha; dentro não', () => {
+    const { doc } = installFakeDom();
+    const root = new FakeEl('div');
+    const dispose = renderLegend(root as unknown as HTMLElement);
+    const details = root.find((e) => e.tagName === 'details')!;
+    const summary = details.find((e) => e.tagName === 'summary')!;
+    details.open = true;
+    doc.dispatch('keydown', { key: 'a' });
+    expect(details.open).toBe(true);
+    doc.dispatch('pointerdown', { target: details.find((e) => e.tagName === 'kbd') });
+    expect(details.open).toBe(true);
+    doc.dispatch('keydown', { key: 'Escape' });
+    expect(details.open).toBe(false);
+    expect(summary.focused).toBe(1);
+    details.open = true;
+    doc.dispatch('pointerdown', { target: new FakeEl('div') });
+    expect(details.open).toBe(false);
+    dispose();
+    details.open = true;
+    doc.dispatch('keydown', { key: 'Escape' });
+    expect(details.open).toBe(true); // sem ouvintes depois de desmontar
+  });
+
   const rowText = (root: FakeEl, symbol: string) =>
     root.byClass('legend-row').find((r) => r.find((e) => e.tagName === 'kbd')!.textContent === symbol)!.textContent;
 

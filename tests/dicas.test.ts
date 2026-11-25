@@ -5,13 +5,15 @@ import { PREDICATES as P } from '../src/cube/predicates';
 import { tStep } from '../src/i18n/methods';
 import { METHODS } from '../src/methods';
 
-// Fatos de orientação citados nas `dica` dos passos 4 a 6, verificados por simulação.
+// Fatos de orientação citados nas `dica` dos passos 2 a 7, verificados por simulação.
 // Posições nomeadas como o usuário vê: F frente, B trás, L esquerda, R direita (camada U).
 const facil = METHODS.find((m) => m.id === 'facil')!;
 const alg = (stepId: string) => facil.passos.find((s) => s.id === stepId)!.algoritmos[0].notacao;
 const A4 = alg('cruz-amarela');
 const A5 = alg('alinhar-cruz');
 const A6 = alg('posicionar-cantos');
+const A2 = alg('cantos-brancos');
+const A7 = alg('orientar-cantos');
 
 const EDGE: Record<string, string> = { '0,1,1': 'F', '0,1,-1': 'B', '-1,1,0': 'L', '1,1,0': 'R' };
 const CORNER: Record<string, string> = { '1,1,1': 'FR', '-1,1,1': 'FL', '1,1,-1': 'BR', '-1,1,-1': 'BL' };
@@ -258,7 +260,7 @@ describe('passo 3: camada do meio (aresta para a direita / para a esquerda)', ()
 
 describe('passo 1: cruz branca (intuitiva), seguindo a dica', () => {
   // A dica: (1) margarida: leve as 4 arestas brancas para cima, em volta do centro amarelo, com o
-  // branco para cima; para subir uma, gire uma lateral em que ela está; antes, gire a camada de cima
+  // branco para cima; para subir uma, gire a lateral onde está a outra cor da aresta (se o branco ficar de lado, gire de novo); antes, gire a camada de cima
   // (U) para não derrubar uma branca que já subiu. (2) gire U até a outra cor de uma aresta da
   // margarida ficar sobre o centro igual; (3) gire essa lateral meia-volta: ela desce. Repita.
   // A simulação usa SÓ essas ações: giros de U e giros das laterais que contêm a aresta escolhida,
@@ -355,6 +357,156 @@ describe('passo 1: cruz branca (intuitiva), seguindo a dica', () => {
     for (let i = 0; i < 60; i++) {
       const s0 = applyAlgorithm(createSolved(), scramble(25, r));
       expect(P.firstCrossSolved(followDica(s0)), `embaralhamento ${i}`).toBe(true);
+    }
+  });
+});
+
+describe('passo 2: cantos brancos (R U R\' U\'), seguindo a dica', () => {
+  type V = [number, number, number];
+  const VEC: Record<string, V> = { R: [1, 0, 0], L: [-1, 0, 0], F: [0, 0, 1], B: [0, 0, -1] };
+  // quatro giros do cubo inteiro (y): o espaço "frente à direita" passa a ser outro; o algoritmo troca os nomes das faces
+  const MAPS = [FRAME.id, FRAME.BL, FRAME.FL, FRAME.FR].map((m) => ({ ...{ F: 'F', R: 'R', B: 'B', L: 'L' }, ...m }));
+  const slotHome = (m: Record<string, string>): V => [VEC[m.F][0] + VEC[m.R][0], -1, VEC[m.F][2] + VEC[m.R][2]];
+  const above = (m: Record<string, string>): V => [slotHome(m)[0], 1, slotHome(m)[2]];
+  const whiteDir = (c: Cubie): V => [0, 1, 2].map((i) => c.rot[i][1] * c.home[1] + 0) as V;
+  const at = (s: CubeState, p: V) => s.cubies.find((c) => c.pos.join() === p.join())!;
+  const piece = (s: CubeState, h: V) => s.cubies.find((c) => c.home.join() === h.join())!;
+  const slotOk = (s: CubeState, m: Record<string, string>) => {
+    const c = piece(s, slotHome(m));
+    return same(c) && c.rot.every((row, i) => row.every((v, j) => v === (i === j ? 1 : 0)));
+  };
+
+  it('um canto acima do espaço, nas 3 orientações possíveis, desce em 1 a 5 repetições', () => {
+    const seen = new Set<string>();
+    let s = createSolved();
+    for (let k = 1; k <= 5; k++) {
+      s = run(s, inv(A2));
+      const c = piece(s, slotHome(MAPS[0]));
+      if (c.pos.join() !== above(MAPS[0]).join()) continue;
+      seen.add(whiteDir(c).join());
+      let t = s;
+      let n = 0;
+      while (!slotOk(t, MAPS[0])) {
+        t = run(t, A2);
+        n++;
+        expect(n).toBeLessThanOrEqual(5);
+      }
+      expect(n).toBeGreaterThanOrEqual(1);
+      expect(P.firstCrossSolved(t)).toBe(true);
+    }
+    expect(seen.size).toBe(3); // branco para cima, para a frente e para a direita
+  });
+
+  const macros = MAPS.flatMap((m) => [A2, inv(A2)].map((a) => formatAlgorithm(relabel(a, m)))).concat('U');
+  const pool = reachable(macros, 3, (s) => P.firstCrossSolved(s) && !P.firstLayerSolved(s));
+
+  it('um canto branco errado ou virado numa casa de baixo sobe com uma aplicação (cruz mantida)', () => {
+    let n = 0;
+    for (const s of pool)
+      for (const m of MAPS) {
+        const c = at(s, slotHome(m));
+        if (!isWhiteCorner(c) || slotOk(s, m)) continue;
+        const a = run(s, relabel(A2, m));
+        expect(at(s, slotHome(m)).pos[1]).toBe(-1);
+        expect(a.cubies.find((x) => x.home.join() === c.home.join())!.pos[1]).toBe(1);
+        expect(P.firstCrossSolved(a)).toBe(true);
+        n++;
+      }
+    expect(n).toBeGreaterThan(20);
+  });
+  function isWhiteCorner(c: Cubie) {
+    return c.home[1] === -1 && nz(c) === 3;
+  }
+
+  it('seguindo a dica (casar em cima, girar U, repetir; senão girar o cubo e subir) fecha a 1ª camada', () => {
+    for (const s0 of pool) {
+      let s = s0;
+      let blocks = 0;
+      while (!P.firstLayerSolved(s)) {
+        expect(++blocks).toBeLessThanOrEqual(12);
+        let next: CubeState | null = null;
+        search: for (let k = 0; k < 4; k++) {
+          const t = U(s, k);
+          for (const m of MAPS) {
+            const c = at(t, above(m));
+            if (c.home.join() !== slotHome(m).join()) continue;
+            let u = t;
+            let n = 0;
+            while (!slotOk(u, m)) {
+              u = run(u, relabel(A2, m));
+              expect(++n).toBeLessThanOrEqual(5);
+            }
+            next = u;
+            break search;
+          }
+        }
+        if (!next) {
+          const m = MAPS.find((x) => !slotOk(s, x))!;
+          next = run(s, relabel(A2, m)); // sobe o canto errado ou virado
+        }
+        s = next;
+        expect(P.firstCrossSolved(s)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('passo 7: orientar os cantos (R\' D\' R D, 2 ou 4 vezes, só U entre os cantos)', () => {
+  type V = [number, number, number];
+  // gira o canto em `pos` 120° no lugar (peças da camada de cima, só a orientação muda)
+  function twist(s: CubeState, pos: V, turns: 1 | 2): CubeState {
+    // o espelhamento (um número ímpar de eixos negativos) inverte o sentido: `turns` é sempre o mesmo sentido do canto
+    const dir = pos[0] * pos[2] > 0 ? turns : ((3 - turns) as 1 | 2);
+    const d = pos.map((v, i) => (i === 1 ? 1 : v)); // sinais do eixo da diagonal
+    const P3 = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]; // permutação cíclica dos eixos
+    const M = P3.map((row, i) => row.map((v, j) => v * d[i] * d[j]));
+    const mul = (a: number[][], b: number[][]) => a.map((r) => [0, 1, 2].map((j) => r.reduce((acc, v, k) => acc + v * b[k][j], 0)));
+    return {
+      ...s,
+      cubies: s.cubies.map((c) => {
+        if (c.pos.join() !== pos.join()) return c;
+        let rot = c.rot;
+        for (let i = 0; i < dir; i++) rot = mul(M, rot);
+        return { ...c, rot: rot as Cubie['rot'] };
+      }),
+    };
+  }
+  const SLOTS: V[] = [[1, 1, 1], [-1, 1, 1], [-1, 1, -1], [1, 1, -1]];
+  const yellowUp = (c: Cubie) => c.rot[1][1] * c.home[1] === 1;
+  const pool: CubeState[] = [];
+  for (let n = 0; n < 81; n++) {
+    const d = [n % 3, Math.floor(n / 3) % 3, Math.floor(n / 9) % 3, Math.floor(n / 27)];
+    if (d.reduce((a, b) => a + b, 0) % 3 !== 0) continue;
+    let s = createSolved();
+    d.forEach((k, i) => {
+      if (k) s = twist(s, SLOTS[i], k as 1 | 2);
+    });
+    pool.push(s);
+  }
+
+  it('o conjunto de casos tem cantos virados, cantos certos e a soma das voltas fecha em zero', () => {
+    expect(pool.length).toBe(27);
+    expect(pool.filter((s) => !isSolvedCube(s)).length).toBe(26);
+  });
+  const isSolvedCube = (s: CubeState) => s.cubies.every((c) => same(c) && c.rot.every((r, i) => r.every((v, j) => v === (i === j ? 1 : 0))));
+
+  it('seguindo a dica (2 ou 4 repetições; só U até o próximo canto; U no fim) resolve o cubo', () => {
+    for (const s0 of pool) {
+      let s = s0;
+      for (let guard = 0; guard < 4 && uCorners(s).some((c) => !yellowUp(c)); guard++) {
+        // só U até um canto sem amarelo para cima ficar na frente à direita
+        let k = 0;
+        while (yellowUp(U(s, k).cubies.find((c) => c.pos.join() === '1,1,1')!) && k < 4) k++;
+        expect(k).toBeLessThan(4);
+        s = U(s, k);
+        const corner = () => s.cubies.find((c) => c.pos.join() === '1,1,1')!;
+        s = run(s, [...parseAlgorithm(A7), ...parseAlgorithm(A7)]);
+        if (!yellowUp(corner())) s = run(s, [...parseAlgorithm(A7), ...parseAlgorithm(A7)]);
+        expect(yellowUp(corner())).toBe(true);
+      }
+      let end = 0;
+      while (!isSolvedCube(U(s, end)) && end < 4) end++;
+      expect(end).toBeLessThan(4);
     }
   });
 });
