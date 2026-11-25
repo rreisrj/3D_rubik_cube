@@ -1,4 +1,4 @@
-import { createSolved, isSolved, type CubeState, type Cubie } from './state';
+import { createSolved, isSolved, normalizeOrientation, type CubeState, type Cubie } from './state';
 
 // Todas as verificações assumem a 1ª camada (branca) em D e a última em U.
 // Convenção de coordenadas: R=+x, U=+y, F=+z; peça = cubie com `home` (slot de origem).
@@ -16,6 +16,7 @@ const sameVec = (a: number[], b: number[]): boolean => a.every((v, i) => v === b
 function pieceSolved(c: Cubie): boolean {
   const ref = SOLVED.cubies.find((r) => sameVec(r.home, c.home));
   if (!ref) return false;
+  if (nonZero(c) === 1) return sameVec(c.pos, ref.pos); // centro: o giro sobre o eixo não conta
   return sameVec(c.pos, ref.pos) && c.rot.every((row, i) => sameVec(row, ref.rot[i]));
 }
 
@@ -70,7 +71,7 @@ export type PredicateId =
   | 'lastCornersPositioned'
   | 'solvedState';
 
-export const PREDICATES: Record<PredicateId, (s: CubeState) => boolean> = {
+const RAW: Record<PredicateId, (s: CubeState) => boolean> = {
   firstCrossSolved,
   firstLayerSolved,
   secondLayerSolved,
@@ -79,3 +80,8 @@ export const PREDICATES: Record<PredicateId, (s: CubeState) => boolean> = {
   lastCornersPositioned,
   solvedState,
 };
+
+// Cada verificador avalia o estado na orientação normalizada (giro do cubo não muda o resultado).
+export const PREDICATES: Record<PredicateId, (s: CubeState) => boolean> = Object.fromEntries(
+  (Object.keys(RAW) as PredicateId[]).map((id) => [id, (s: CubeState) => RAW[id](normalizeOrientation(s))]),
+) as Record<PredicateId, (s: CubeState) => boolean>;

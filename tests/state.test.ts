@@ -7,6 +7,7 @@ import {
   statesEqual,
   isSolved,
   layerOf,
+  normalizeOrientation,
 } from '../src/cube/state';
 
 const FACES: Face[] = ['U', 'D', 'L', 'R', 'F', 'B'];
@@ -166,5 +167,67 @@ describe('state', () => {
       expect(x.cubies.filter((c) => c.pos.some((v, i) => v !== c.home[i]))).toHaveLength(24);
       expect(x.cubies.every((c) => c.rot.some((r, i) => r.some((v, j) => v !== (i === j ? 1 : 0))))).toBe(true);
     });
+  });
+});
+
+describe('orientação normalizada', () => {
+  const solved = createSolved();
+  const rotAboutAxis = (axis: 0 | 1 | 2): number[][] => {
+    const a = (axis + 1) % 3;
+    const b = (axis + 2) % 3;
+    const m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    m[a][a] = 0; m[b][b] = 0; m[a][b] = -1; m[b][a] = 1;
+    return m;
+  };
+
+  it('giros do cubo inteiro continuam resolvido', () => {
+    for (const t of ['x', 'y', 'z', 'x2', "x' y z2"]) {
+      expect(isSolved(applyAlgorithm(solved, alg(t))), t).toBe(true);
+    }
+  });
+
+  it('M deixa de ser resolvido', () => {
+    expect(isSolved(applyMove(solved, { face: 'M', turns: 1 }))).toBe(false);
+  });
+
+  it('giro de um centro em torno do próprio eixo ainda é resolvido', () => {
+    const s = createSolved();
+    const c = s.cubies.find((q) => q.home[0] === 1 && q.home[1] === 0 && q.home[2] === 0)!;
+    c.rot = rotAboutAxis(0);
+    expect(isSolved(s)).toBe(true);
+  });
+
+  it('rot trocada de uma aresta não é resolvido', () => {
+    const s = createSolved();
+    const e = s.cubies.find((q) => q.home[0] === 1 && q.home[1] === 1 && q.home[2] === 0)!;
+    e.rot = rotAboutAxis(2);
+    expect(isSolved(s)).toBe(false);
+  });
+
+  it('fatias e inversa voltam ao resolvido; só giro de centros conta como resolvido', () => {
+    const s = applyAlgorithm(solved, alg("M E S S' E' M'"));
+    expect(isSolved(s)).toBe(true);
+    // estado montado direto: centros trocados só por giro dos centros (sem mexer em arestas)
+    const t = createSolved();
+    for (const c of t.cubies) {
+      if (c.home.filter((v) => v !== 0).length === 1) c.rot = rotAboutAxis(1);
+    }
+    expect(isSolved(t)).toBe(true);
+  });
+
+  it('normalizeOrientation de um estado girado devolve o resolvido exato', () => {
+    const s = applyAlgorithm(solved, alg("x y z2"));
+    const n = normalizeOrientation(s);
+    for (const c of n.cubies) expect(c.pos).toEqual(c.home);
+  });
+
+  it('normalizeOrientation sem rotação válida devolve o mesmo estado', () => {
+    // trocar dois centros de lugar não é nenhuma rotação do cubo (inalcançável por jogadas)
+    const s = createSolved();
+    const u = s.cubies.find((q) => q.home[1] === 1 && q.home[0] === 0 && q.home[2] === 0)!;
+    const d = s.cubies.find((q) => q.home[1] === -1 && q.home[0] === 0 && q.home[2] === 0)!;
+    [u.pos, d.pos] = [d.pos, u.pos];
+    expect(normalizeOrientation(s)).toBe(s);
+    expect(isSolved(s)).toBe(false);
   });
 });

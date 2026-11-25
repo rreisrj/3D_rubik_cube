@@ -110,9 +110,48 @@ export function statesEqual(a: CubeState, b: CubeState): boolean {
   });
 }
 
+const isCentre = (c: Cubie): boolean => c.home.filter((v) => v !== 0).length === 1;
+
+// As 24 rotações do cubo inteiro, geradas por composição de giros de 90° em x e y.
+function allRotations(): number[][][] {
+  const gens = [rotationMatrix(0, -1), rotationMatrix(1, -1)];
+  const key = (m: number[][]) => m.flat().join(',');
+  const seen = new Map<string, number[][]>([[key(identity()), identity()]]);
+  const queue = [identity()];
+  while (queue.length) {
+    const cur = queue.pop()!;
+    for (const g of gens) {
+      const next = mulMat(g, cur);
+      if (!seen.has(key(next))) {
+        seen.set(key(next), next);
+        queue.push(next);
+      }
+    }
+  }
+  return [...seen.values()];
+}
+const ROTATIONS = allRotations();
+
+/**
+ * Orientação normalizada: acha a única rotação do cubo inteiro que leva cada centro de volta
+ * à posição de origem e a aplica a pos e rot de todas as peças. Se nenhuma serve (centros
+ * trocados por fatias), devolve o próprio estado.
+ */
+export function normalizeOrientation(s: CubeState): CubeState {
+  const centres = s.cubies.filter(isCentre);
+  const m = ROTATIONS.find((r) => centres.every((c) => sameVec(mulVec(r, c.pos), c.home)));
+  if (!m) return s;
+  return {
+    cubies: s.cubies.map((c) => ({ home: c.home, pos: mulVec(m, c.pos), rot: mulMat(m, c.rot) })),
+  };
+}
+
+// Resolvido na orientação normalizada; o giro de um centro sobre o próprio eixo é ignorado.
 export function isSolved(s: CubeState): boolean {
-  return s.cubies.every(
-    (c) => sameVec(c.pos, c.home) && c.rot.every((row, r) => sameVec(row, identity()[r])),
+  return normalizeOrientation(s).cubies.every(
+    (c) =>
+      sameVec(c.pos, c.home) &&
+      (isCentre(c) || c.rot.every((row, r) => sameVec(row, identity()[r]))),
   );
 }
 
