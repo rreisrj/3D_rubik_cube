@@ -1,8 +1,12 @@
-# Simulador de Cubo Mágico (v1.1: método Fácil)
+# Simulador de Cubo Mágico (v1.2: método Fácil)
 
 Simulador de cubo de Rubik 3x3 no navegador para **aprender a resolver e decorar algoritmos**. Não é um solver. O cubo 3D se comporta como o real, e um painel lateral ensina o método camada por camada, passo a passo, com Demonstrar, Praticar e Decorar para cada algoritmo.
 
 Feito com Vite, TypeScript (strict) e Three.js, com testes em Vitest. Roda 100% no navegador, sem backend.
+
+## Repositório
+
+https://github.com/rreisrj/3D_rubik_cube.git
 
 ## Como rodar
 
@@ -11,13 +15,14 @@ npm install      # instala as dependências
 npm run dev      # servidor de desenvolvimento (http://localhost:5173)
 npm test         # testes automáticos (Vitest)
 npm run build    # checagem de tipos e build estático em dist/
+npm run preview  # serve o dist/ já gerado, para conferir o build de produção
 ```
 
 ## O que dá para fazer
 
 - **Girar camadas arrastando as faces** do cubo, inclusive a **fatia do meio** (arrastar no meio de uma face). Arrastar o fundo gira a câmera. Fatias e giros do cubo inteiro também são animados.
 - **Planificação 2D**, sempre sincronizada com o cubo.
-- **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada depois de embaralhar e para ao resolver (o chip "Resolvido" aparece mesmo com o cubo girado inteiro: x/y/z, ou fatias e faces que equivalem a um giro). **Embaralhar é animado** (você vê as jogadas acontecerem, e pode jogar por cima), e **Desfazer também anima** a jogada desfeita, inclusive de fatias.
+- **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada de **face ou fatia** depois de embaralhar (giros do cubo inteiro x/y/z não o disparam) e para ao resolver (o chip "Resolvido" aparece mesmo com o cubo girado inteiro: x/y/z, ou fatias e faces que equivalem a um giro). **Embaralhar é animado** (você vê as jogadas acontecerem, e pode jogar por cima), e **Desfazer também anima** a jogada desfeita, inclusive de fatias.
 - **Painel de passos**:
   - seletor de método por dificuldade (Médio e Difícil aparecem como "em breve");
   - os 7 passos do Fácil, com objetivo e dica;
@@ -32,6 +37,13 @@ npm run build    # checagem de tipos e build estático em dist/
   - As jogadas da aula não contam no contador e não mexem no timer, que fica congelado.
   - "Voltar ao meu cubo" restaura a partida exatamente como estava.
   - Embaralhar ou Resetar durante a aula encerram a aula.
+
+## Novidades da v1.2
+
+- **Destaque da peça sob o ponteiro**: ao passar o mouse numa peça, ela acende, seja centro, aresta ou quina; no toque, a peça agarrada fica acesa durante o arrasto e o destaque apaga quando a camada gira. Em aulas travadas (por exemplo, durante o Demonstrar) não há destaque.
+- **Legenda da notação**: abaixo da dica de teclas há uma legenda recolhível (abre e fecha com Enter ou Espaço, pelo teclado) que explica `R L U D F B`, `'`, `2`, `M E S` e `x y z`.
+- **Português e inglês**: o botão **EN | PT** troca o idioma de todo o painel, do HUD, das dicas e das aulas. A escolha fica no `localStorage` (`rubik-simulador:lang:v1`) e vale depois de recarregar; na primeira visita, vale o idioma do navegador (português se for `pt`, senão inglês). Trocar o idioma mantém o cubo, o contador, o timer e a velocidade, e encerra com limpeza uma aula em curso.
+- **Instruções do método Fácil reescritas**: cada passo tem três blocos, "Como segurar", "O que fazer" e "Pronto quando". O passo 1 parte da margarida, e o "Ver exemplo" acompanha o texto.
 
 ## Teclas
 
@@ -109,9 +121,10 @@ Se um passo precisar de um verificador novo, adicione o predicado em `src/cube/p
   - Decorar: caixas e fluxo do cartão;
   - Ver exemplo: `exampleRunner.ts` toca a solução do passo (dados em `src/methods/exemplo.ts`).
 - `src/audio/`: som sintetizado (Web Audio) e botão de mudo.
-- `src/ui/`: HUD, painel lateral e progresso dos passos.
+- `src/ui/`: HUD, painel lateral, legenda da notação, troca de idioma e progresso dos passos.
+- `src/i18n/`: idiomas (`pt.ts`, `en.ts`), escolha salva e tradução dos dados dos métodos.
 
-## Limitações conhecidas (v1.1)
+## Limitações conhecidas (v1.2)
 
 - Só o método Fácil tem conteúdo. Médio e Difícil continuam marcados como "em breve".
 - Não há dica para o cubo real (por exemplo, indicar a próxima jogada a partir de um cubo físico).
