@@ -15,7 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Face, Move } from '../cube/notation';
 import { applyMove, createSolved, type CubeState, type Vec3 } from '../cube/state';
-import { CubeObject, pickCell, turnAngle } from './cubeObject';
+import { CubeObject, cubieIndexAt, pickCell, turnAngle } from './cubeObject';
 import { MoveQueue } from './moveQueue';
 import { MoveListeners } from './moveListeners';
 
@@ -122,6 +122,11 @@ export class CubeView {
 
   setSpeed(ms: number): void {
     this.speed = Math.max(0, ms);
+  }
+
+  /** Acende a peça da célula (segundo o estado) ou apaga com null; com jogada em curso fica apagado. */
+  setHover(cell: Vec3 | null): void {
+    this.cube.setHighlight(cell && !this.running ? cubieIndexAt(this.state, cell) : null);
   }
 
   setOrbitEnabled(enabled: boolean): void {

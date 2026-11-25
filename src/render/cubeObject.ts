@@ -8,6 +8,7 @@ import {
   Object3D,
   MeshPhysicalMaterial,
   Ray,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Shape,
   ShapeGeometry,
@@ -22,6 +23,9 @@ import { layerOf, type CubeState, type Vec3 } from '../cube/state';
 const BODY = 0.97;
 const STICKER = 0.8;
 const STICKER_OFFSET = BODY / 2 + 0.004;
+/** Sobreposição do destaque: caixa um pouco maior que os adesivos (que ficam a 0,489 do centro). */
+const HIGHLIGHT_SIZE = 1.024;
+const HIGHLIGHT_OPACITY = 0.34;
 
 export const STICKER_HEX: Record<StickerColor, number> = {
   W: 0xf5f5f5,
@@ -96,6 +100,12 @@ function roundedRect(size: number, r: number): Shape {
   return s;
 }
 
+/** Índice do cubie cuja posição atual é a célula, ou null se nenhum (fora da grade ou centro oculto). */
+export function cubieIndexAt(state: CubeState, cell: Vec3): number | null {
+  const i = state.cubies.findIndex((c) => c.pos[0] === cell[0] && c.pos[1] === cell[1] && c.pos[2] === cell[2]);
+  return i < 0 ? null : i;
+}
+
 export interface StickerInfo {
   pos: Vec3;
   normal: Vec3;
@@ -108,10 +118,12 @@ export class CubeObject {
   readonly pieces: Group[] = [];
   readonly stickerMeshes: Mesh[] = [];
   readonly stickerSet = new Set<Object3D>();
+  /** Uma sobreposição clara por peça (mesmo índice de `pieces`); só a da peça destacada fica visível. */
+  readonly highlights: Mesh[] = [];
   private readonly pivot = new Group();
   private moving: Group[] = [];
   private readonly geoms: BufferGeometry[] = [];
-  private readonly mats: Array<MeshStandardMaterial | MeshPhysicalMaterial> = [];
+  private readonly mats: Array<MeshStandardMaterial | MeshPhysicalMaterial | MeshBasicMaterial> = [];
 
   constructor(initial: CubeState) {
     const bodyGeo = new RoundedBoxGeometry(BODY, BODY, BODY, 3, 0.09);
@@ -126,8 +138,18 @@ export class CubeObject {
         clearcoatRoughness: 0.12,
       });
     }
-    this.geoms.push(bodyGeo, stickerGeo);
-    this.mats.push(bodyMat, ...Object.values(stickerMats));
+    // destaque: material e geometria próprios (os das peças são compartilhados e não são tocados).
+    // Branco translúcido sem iluminação: clareia o corpo escuro (contorno) e todo adesivo, até o branco.
+    const hlGeo = new RoundedBoxGeometry(HIGHLIGHT_SIZE, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE, 3, 0.1);
+    const hlMat = new MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: HIGHLIGHT_OPACITY,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.geoms.push(bodyGeo, stickerGeo, hlGeo);
+    this.mats.push(bodyMat, ...Object.values(stickerMats), hlMat);
 
     this.root.add(this.pivot);
     for (const cubie of initial.cubies) {
@@ -149,15 +171,28 @@ export class CubeObject {
         this.stickerMeshes.push(mesh);
         this.stickerSet.add(mesh);
       }
+      const hl = new Mesh(hlGeo, hlMat);
+      hl.visible = false;
+      hl.renderOrder = 1;
+      piece.add(hl);
+      this.highlights.push(hl);
       this.pieces.push(piece);
       this.root.add(piece);
     }
     this.sync(initial);
   }
 
+  /** Acende só a sobreposição da peça `index` (null ou fora da faixa: nenhuma). */
+  setHighlight(index: number | null): void {
+    this.highlights.forEach((h, i) => {
+      h.visible = i === index;
+    });
+  }
+
   /** Posiciona todas as peças exatamente como o estado manda; cancela qualquer giro em curso. */
   sync(state: CubeState): void {
     this.endTurn();
+    this.setHighlight(null);
     state.cubies.forEach((c, i) => {
       const p = this.pieces[i];
       p.position.set(...c.pos);
@@ -176,6 +211,7 @@ export class CubeObject {
   /** Agrupa as peças da camada da jogada (segundo o estado ANTES da jogada) num pivô na origem. */
   beginTurn(m: Move, before: CubeState): void {
     this.endTurn();
+    this.setHighlight(null);
     const { axis, indices } = layerOf(m.face);
     this.pivot.rotation.set(0, 0, 0);
     before.cubies.forEach((c, i) => {

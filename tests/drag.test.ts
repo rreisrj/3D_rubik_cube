@@ -203,6 +203,130 @@ describe('attachDrag (view e canvas falsos)', () => {
   });
 });
 
+describe('attachDrag: destaque da peça (view e canvas falsos)', () => {
+  const CELL: Vec3 = [0, 1, 1];
+  const setup = (initialHit = true) => {
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };
+    (canvas as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    const state = { hit: initialHit };
+    const hovers: Array<Vec3 | null> = [];
+    const view = {
+      canvas,
+      pick: () => (state.hit ? { face: 'F' as Face, pos: CELL, worldNormal: [0, 0, 1] as Vec3 } : null),
+      setOrbitEnabled: () => {},
+      worldDirToScreen: (d: Vec3): [number, number] => [d[0] * 100, -d[1] * 100],
+      setHover: (c: Vec3 | null) => hovers.push(c),
+    };
+    const moves: Move[] = [];
+    const off = attachDrag(view, (m) => moves.push(m));
+    const fire = (type: string, x = 100, y = 100, pointerType = 'mouse') =>
+      canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType, button: 0, clientX: x, clientY: y }));
+    const last = () => hovers[hovers.length - 1];
+    return { state, hovers, moves, off, fire, last, canvas };
+  };
+
+  it('pointermove do mouse sobre o cubo acende a peça; fora do cubo apaga', () => {
+    const t = setup(true);
+    t.fire('pointermove');
+    expect(t.last()).toEqual(CELL);
+    t.state.hit = false;
+    t.fire('pointermove', 5, 5);
+    expect(t.last()).toBeNull();
+  });
+  it('pointermove de toque sem arrasto ativo não acende nada', () => {
+    const t = setup(true);
+    t.fire('pointermove', 100, 100, 'touch');
+    expect(t.hovers).toEqual([]);
+  });
+  it('pointerdown (toque e mouse) acende a peça agarrada e mantém durante o arrasto curto', () => {
+    for (const type of ['touch', 'mouse']) {
+      const t = setup(true);
+      t.fire('pointerdown', 100, 100, type);
+      expect(t.last()).toEqual(CELL);
+      t.fire('pointermove', 103, 100, type); // abaixo do limiar de 12px
+      expect(t.last()).toEqual(CELL);
+      expect(t.hovers.every((h) => h !== null)).toBe(true);
+    }
+  });
+  it('pointerdown no fundo apaga e não inicia nada', () => {
+    const t = setup(false);
+    t.fire('pointerdown');
+    expect(t.last()).toBeNull();
+  });
+  it('pointerup, pointercancel e lostpointercapture limpam', () => {
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      const t = setup(true);
+      t.fire('pointerdown', 100, 100, 'touch');
+      expect(t.last()).toEqual(CELL);
+      t.fire(end, 100, 100, 'touch');
+      expect(t.last(), end).toBeNull();
+    }
+  });
+  it('pointerleave do canvas limpa', () => {
+    const t = setup(true);
+    t.fire('pointermove');
+    expect(t.last()).toEqual(CELL);
+    t.fire('pointerleave');
+    expect(t.last()).toBeNull();
+  });
+  it('ao decidir a jogada o destaque é limpo antes de a jogada sair, e não volta durante o gesto', () => {
+    const t = setup(true);
+    t.fire('pointerdown', 100, 100, 'mouse');
+    t.fire('pointermove', 112, 100, 'mouse');
+    expect(t.moves).toHaveLength(1);
+    expect(t.last()).toBeNull();
+    const n = t.hovers.length;
+    t.fire('pointermove', 150, 100, 'mouse'); // gesto consumido: sem novo destaque
+    expect(t.hovers.length).toBe(n);
+  });
+  it('a jogada só sai depois de o destaque ser limpo', () => {
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };
+    (canvas as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    const log: string[] = [];
+    const view = {
+      canvas,
+      pick: () => ({ face: 'F' as Face, pos: CELL, worldNormal: [0, 0, 1] as Vec3 }),
+      setOrbitEnabled: () => {},
+      worldDirToScreen: (d: Vec3): [number, number] => [d[0] * 100, -d[1] * 100],
+      setHover: (c: Vec3 | null) => log.push(c ? 'on' : 'off'),
+    };
+    attachDrag(view, () => log.push('move'));
+    const fire = (type: string, x: number) =>
+      canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: 100 }));
+    fire('pointerdown', 100);
+    fire('pointermove', 112);
+    expect(log).toEqual(['on', 'off', 'move']);
+  });
+  it('dispose limpa o destaque e para de ouvir', () => {
+    const t = setup(true);
+    t.fire('pointermove');
+    expect(t.last()).toEqual(CELL);
+    t.off();
+    expect(t.last()).toBeNull();
+    const n = t.hovers.length;
+    t.fire('pointermove');
+    expect(t.hovers.length).toBe(n);
+  });
+  it('view falsa sem setHover continua funcionando', () => {
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };
+    (canvas as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    const view = {
+      canvas,
+      pick: () => ({ face: 'F' as Face, pos: CELL, worldNormal: [0, 0, 1] as Vec3 }),
+      setOrbitEnabled: () => {},
+      worldDirToScreen: (d: Vec3): [number, number] => [d[0] * 100, -d[1] * 100],
+    };
+    const off = attachDrag(view, () => {});
+    for (const t of ['pointermove', 'pointerdown', 'pointerleave', 'pointerup']) {
+      expect(() => canvas.dispatchEvent(Object.assign(new Event(t), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 1, clientY: 1 }))).not.toThrow();
+    }
+    expect(() => off()).not.toThrow();
+  });
+});
+
 describe('moveFromKey', () => {
   const ev = (key: string, o: Partial<{ shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }> = {}) =>
     fmt(moveFromKey({ key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...o }));

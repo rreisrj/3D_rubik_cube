@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Ray, Raycaster, Vector3 } from 'three';
-import { CubeObject, faceFromNormal, pickCell, turnAngle } from '../src/render/cubeObject';
+import { CubeObject, cubieIndexAt, faceFromNormal, pickCell, turnAngle } from '../src/render/cubeObject';
 import { applyAlgorithm, applyMove, createSolved } from '../src/cube/state';
 import { faceStickers, type Color } from '../src/cube/net';
 import { parseAlgorithm } from '../src/cube/notation';
@@ -167,5 +167,76 @@ describe('CubeObject', () => {
       const hit = pickCell(new Ray(cam, target.clone().sub(cam).normalize()));
       expect(hit).toEqual({ face: 'F', pos: [-1, -1, 1], worldNormal: [0, 0, 1] });
     });
+  });
+});
+
+describe('cubieIndexAt', () => {
+  it('acha a peça por posição nas 26 células e devolve null fora da grade', () => {
+    const st = createSolved();
+    const seen = new Set<number>();
+    for (let x = -1; x <= 1; x++)
+      for (let y = -1; y <= 1; y++)
+        for (let z = -1; z <= 1; z++) {
+          if (x === 0 && y === 0 && z === 0) {
+            expect(cubieIndexAt(st, [0, 0, 0])).toBeNull();
+            continue;
+          }
+          const i = cubieIndexAt(st, [x, y, z]);
+          expect(i).not.toBeNull();
+          expect(st.cubies[i!].pos).toEqual([x, y, z]);
+          seen.add(i!);
+        }
+    expect(seen.size).toBe(26);
+    expect(cubieIndexAt(st, [2, 0, 0])).toBeNull();
+    expect(cubieIndexAt(st, [0, -2, 1])).toBeNull();
+  });
+  it('depois de um giro de camada o mesmo índice responde pela nova posição', () => {
+    const solved = createSolved();
+    const before = cubieIndexAt(solved, [1, 1, 1])!;
+    const after = applyMove(solved, { face: 'R', turns: 1 });
+    const now = after.cubies[before].pos;
+    expect(now).not.toEqual([1, 1, 1]);
+    expect(cubieIndexAt(after, now)).toBe(before);
+    expect(cubieIndexAt(after, [1, 1, 1])).not.toBe(before);
+  });
+});
+
+describe('CubeObject: destaque da peça', () => {
+  const visible = (o: CubeObject) => o.highlights.filter((h) => h.visible).length;
+  it('nasce desligado, com uma sobreposição por peça', () => {
+    const o = new CubeObject(createSolved());
+    expect(o.highlights).toHaveLength(26);
+    expect(visible(o)).toBe(0);
+    o.highlights.forEach((h, i) => expect(h.parent).toBe(o.pieces[i]));
+  });
+  it('setHighlight(i) deixa exatamente uma visível e null nenhuma', () => {
+    const o = new CubeObject(createSolved());
+    o.setHighlight(5);
+    expect(visible(o)).toBe(1);
+    expect(o.highlights[5].visible).toBe(true);
+    o.setHighlight(9);
+    expect(visible(o)).toBe(1);
+    expect(o.highlights[9].visible).toBe(true);
+    o.setHighlight(null);
+    expect(visible(o)).toBe(0);
+  });
+  it('índice fora da faixa não acende nada', () => {
+    const o = new CubeObject(createSolved());
+    o.setHighlight(99);
+    expect(visible(o)).toBe(0);
+  });
+  it('beginTurn e sync desligam o destaque', () => {
+    const o = new CubeObject(createSolved());
+    o.setHighlight(3);
+    o.beginTurn({ face: 'R', turns: 1 }, createSolved());
+    expect(visible(o)).toBe(0);
+    o.setHighlight(3);
+    o.sync(createSolved());
+    expect(visible(o)).toBe(0);
+  });
+  it('a sobreposição não mexe nos materiais dos adesivos nem conta como adesivo', () => {
+    const o = new CubeObject(createSolved());
+    expect(o.stickerMeshes).toHaveLength(54);
+    for (const h of o.highlights) expect(o.stickerSet.has(h)).toBe(false);
   });
 });

@@ -7,6 +7,8 @@ export interface DragView {
   pick(x: number, y: number): { face: Face; pos: Vec3; worldNormal: Vec3 } | null;
   setOrbitEnabled(enabled: boolean): void;
   worldDirToScreen(dir: Vec3): [number, number];
+  /** Destaque da peça na célula (null apaga). Opcional: falsos de teste podem omitir. */
+  setHover?(cell: Vec3 | null): void;
 }
 
 /** Arrasto mínimo (em unidades do mundo; uma peça mede 1) para valer como jogada. */
@@ -88,15 +90,22 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void): () => voi
     consumed: boolean;
   } | null = null;
 
+  const hover = (cell: Vec3 | null) => view.setHover?.(cell);
+
   const finish = () => {
     active = null;
+    hover(null);
     view.setOrbitEnabled(true);
   };
 
   const onDown = (e: PointerEvent) => {
     if (active || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const hit = view.pick(e.clientX, e.clientY);
-    if (!hit) return; // fundo: órbita da câmera
+    if (!hit) {
+      hover(null); // fundo: órbita da câmera
+      return;
+    }
+    hover(hit.pos); // a peça agarrada fica acesa durante o arrasto
     active = { id: e.pointerId, x: e.clientX, y: e.clientY, face: hit.face, pos: hit.pos, normal: hit.worldNormal, consumed: false };
     view.setOrbitEnabled(false);
     try {
@@ -127,13 +136,20 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void): () => voi
     const { face, pos } = active;
     // gesto consumido; a órbita só volta quando soltar/cancelar
     active.consumed = true;
+    hover(null); // a camada vai girar: apaga antes da jogada
     const m = moveFromDrag(face, pos, world, 0); // limiar já aplicado em pixels
     if (m) onMove(m);
   };
 
   const onMovePtr = (e: PointerEvent) => {
-    if (active && e.pointerId === active.id) decide(e);
+    if (active) {
+      if (e.pointerId === active.id) decide(e);
+      return;
+    }
+    // sem gesto em curso: só o mouse tem "passar por cima" (no toque, só durante o toque)
+    if (e.pointerType === 'mouse') hover(view.pick(e.clientX, e.clientY)?.pos ?? null);
   };
+  const onLeave = () => hover(null);
   const onUp = (e: PointerEvent) => {
     if (!active || e.pointerId !== active.id) return;
     decide(e);
@@ -149,12 +165,14 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void): () => voi
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   canvas.addEventListener('lostpointercapture', onCancel);
+  canvas.addEventListener('pointerleave', onLeave);
   return () => {
     canvas.removeEventListener('pointerdown', onDown, { capture: true });
     canvas.removeEventListener('pointermove', onMovePtr);
     canvas.removeEventListener('pointerup', onUp);
     canvas.removeEventListener('pointercancel', onCancel);
     canvas.removeEventListener('lostpointercapture', onCancel);
+    canvas.removeEventListener('pointerleave', onLeave);
     finish();
     canvas.style.touchAction = prevTouchAction;
   };
