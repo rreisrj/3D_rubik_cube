@@ -63,3 +63,25 @@ export const repsText = (rep: number | null, total: number): string =>
 
 /** Nome acessível da linha de notação. */
 export const notationAria = (text: string): string => t('notation.aria', { text });
+
+/** Uma linha da dica de um passo; `label` é o rótulo do bloco ("Como segurar"…) quando a linha começa por ele. */
+export interface DicaLine {
+  label: string | null;
+  text: string;
+}
+
+/**
+ * Quebra a dica em linhas (separadas por "\n") e reconhece os rótulos dos três blocos no idioma ativo
+ * (`dica.label.hold|do|done`, seguidos de ":"), para o painel mostrá-los em destaque.
+ */
+export function dicaLines(dica: string): DicaLine[] {
+  const labels = [t('dica.label.hold'), t('dica.label.do'), t('dica.label.done')];
+  return dica
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .map((line) => {
+      const label = labels.find((l) => line.startsWith(`${l}:`));
+      return label ? { label, text: line.slice(label.length + 1).trim() } : { label: null, text: line };
+    });
+}

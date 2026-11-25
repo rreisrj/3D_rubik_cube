@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseAlgorithm, invertAlgorithm, formatAlgorithm, type Move } from '../src/cube/notation';
-import { createSolved, applyAlgorithm, type CubeState, type Cubie } from '../src/cube/state';
+import { createSolved, applyAlgorithm, scramble, type CubeState, type Cubie } from '../src/cube/state';
 import { PREDICATES as P } from '../src/cube/predicates';
 import { tStep } from '../src/i18n/methods';
 import { METHODS } from '../src/methods';
@@ -239,8 +239,8 @@ describe('passo 3: camada do meio (aresta para a direita / para a esquerda)', ()
   });
 
   it('a dica cita o giro do cubo inteiro e o caso travado', () => {
-    expect(tStep(step3, 'dica')).toMatch(/gire o cubo inteiro \(branco embaixo\)/);
-    expect(tStep(step3, 'dica')).toMatch(/Se não houver aresta sem amarelo em cima/);
+    expect(tStep(step3, 'dica')).toMatch(/gire o cubo inteiro \(y\)/);
+    expect(tStep(step3, 'dica')).toMatch(/Nenhuma aresta sem amarelo em cima/);
   });
 
   it('seguindo a dica (camada de cima, giro do cubo, direita/esquerda pela cor de cima; travado -> soltar) fecha a camada do meio', () => {
@@ -253,5 +253,108 @@ describe('passo 3: camada do meio (aresta para a direita / para a esquerda)', ()
       if (r!.releases > 0) usedRelease = true;
     }
     expect(usedRelease).toBe(true);
+  });
+});
+
+describe('passo 1: cruz branca (intuitiva), seguindo a dica', () => {
+  // A dica: (1) margarida: leve as 4 arestas brancas para cima, em volta do centro amarelo, com o
+  // branco para cima; para subir uma, gire uma lateral em que ela está; antes, gire a camada de cima
+  // (U) para não derrubar uma branca que já subiu. (2) gire U até a outra cor de uma aresta da
+  // margarida ficar sobre o centro igual; (3) gire essa lateral meia-volta: ela desce. Repita.
+  // A simulação usa SÓ essas ações: giros de U e giros das laterais que contêm a aresta escolhida,
+  // sem nunca tirar de cima uma aresta da margarida.
+  type V = [number, number, number];
+  const FACE_OF: Record<string, Move['face']> = { '1,0,0': 'R', '-1,0,0': 'L', '0,0,1': 'F', '0,0,-1': 'B' };
+  const SIDES: V[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+  const isWhiteEdge = (c: Cubie) => c.home[1] === -1 && nz(c) === 2;
+  /** Direção (no mundo) do adesivo branco da aresta. */
+  const whiteDir = (c: Cubie): V => [0, 1, 2].map((i) => c.rot[i][1] * c.home[1] + 0) as V;
+  /** Direção (no mundo) do outro adesivo, o lateral. */
+  const sideDir = (c: Cubie): V => {
+    const a = c.home[0] !== 0 ? 0 : 2;
+    return [0, 1, 2].map((i) => c.rot[i][a] * c.home[a] + 0) as V;
+  };
+  /** Cor (face de origem) do adesivo lateral. */
+  const sideColor = (c: Cubie) => FACE_OF[(c.home[0] !== 0 ? [c.home[0], 0, 0] : [0, 0, c.home[2]]).join()];
+  const isPetal = (c: Cubie) => c.pos[1] === 1 && whiteDir(c).join() === '0,1,0';
+  const petals = (s: CubeState) => s.cubies.filter((c) => isWhiteEdge(c) && isPetal(c)).map((c) => c.home.join());
+  const find = (s: CubeState, home: string) => s.cubies.find((c) => c.home.join() === home)!;
+  const mv = (s: CubeState, face: Move['face'], turns: 1 | 2 | 3) => applyAlgorithm(s, [{ face, turns }]);
+
+  /** Sobe a aresta `home` para a margarida só com as ações da dica; devolve o estado e o nº de ações. */
+  function lift(s0: CubeState, home: string, maxDepth: number): { s: CubeState; n: number } | null {
+    const keep = petals(s0);
+    let front: { s: CubeState; n: number }[] = [{ s: s0, n: 0 }];
+    const seen = new Set([key(s0)]);
+    for (let d = 0; d < maxDepth; d++) {
+      const next: typeof front = [];
+      for (const { s } of front) {
+        const c = find(s, home);
+        const faces: Move['face'][] = ['U', ...SIDES.filter((v) => v.some((x, i) => x !== 0 && c.pos[i] === x)).map((v) => FACE_OF[v.join()])];
+        for (const f of faces)
+          for (const turns of [1, 2, 3] as const) {
+            const t = mv(s, f, turns);
+            const p = petals(t);
+            if (!keep.every((h) => p.includes(h))) continue; // derrubou uma branca que já subiu
+            if (seen.has(key(t))) continue;
+            seen.add(key(t));
+            if (isPetal(find(t, home))) return { s: t, n: d + 1 };
+            next.push({ s: t, n: d + 1 });
+          }
+      }
+      front = next;
+    }
+    return null;
+  }
+
+  /** Desce uma aresta da margarida: U até a cor lateral ficar sobre o centro igual, depois meia-volta da lateral. */
+  function drop(s0: CubeState, home: string): CubeState {
+    for (let k = 0; k < 4; k++) {
+      const s = U(s0, k);
+      const c = find(s, home);
+      const face = FACE_OF[sideDir(c).join()];
+      if (face === sideColor(c)) return mv(s, face, 2);
+    }
+    throw new Error('a cor lateral nunca ficou sobre o centro igual');
+  }
+
+  function followDica(s0: CubeState): CubeState {
+    let s = s0;
+    const homes = s.cubies.filter(isWhiteEdge).map((c) => c.home.join());
+    for (let guard = 0; guard < 4 && petals(s).length < 4; guard++) {
+      const target = homes.find((h) => !isPetal(find(s, h)))!;
+      const r = lift(s, target, 4);
+      expect(r, `subir ${target}`).not.toBeNull();
+      s = r!.s;
+    }
+    expect(petals(s).length).toBe(4);
+    for (const h of homes) {
+      const before = petals(s);
+      s = drop(s, h);
+      // a meia-volta não tira as outras arestas da margarida
+      expect(petals(s).sort()).toEqual(before.filter((x) => x !== h).sort());
+    }
+    return s;
+  }
+
+  // gerador determinístico (mulberry32): os mesmos embaralhamentos a cada execução
+  const rng = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+
+  it('cada giro de uma jogada a partir do resolvido: a regra fecha a cruz', () => {
+    for (const face of ['U', 'D', 'L', 'R', 'F', 'B'] as const)
+      for (const turns of [1, 2, 3] as const) expect(P.firstCrossSolved(followDica(mv(createSolved(), face, turns))), `${face}${turns}`).toBe(true);
+  });
+
+  it('embaralhamentos completos (60 × 25 jogadas): margarida + descida fecham a cruz branca', () => {
+    const r = rng(2026);
+    for (let i = 0; i < 60; i++) {
+      const s0 = applyAlgorithm(createSolved(), scramble(25, r));
+      expect(P.firstCrossSolved(followDica(s0)), `embaralhamento ${i}`).toBe(true);
+    }
   });
 });

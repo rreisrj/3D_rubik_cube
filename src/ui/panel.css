@@ -42,7 +42,9 @@
 .step-title { margin: 0; font-size: 15px; }
 .objective { margin: 6px 0; }
 .dica summary { cursor: pointer; color: var(--muted); font-size: 13px; }
-.dica p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.dica p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.dica p.dica-step { margin-top: 2px; padding-left: 12px; }
+.dica strong { color: var(--ink); font-weight: 600; }
 .step-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .done-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 13px; }
 .done-check input { width: 16px; height: 16px; accent-color: var(--accent); }

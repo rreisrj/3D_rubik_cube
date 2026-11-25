@@ -16,6 +16,7 @@ import { button, el } from './dom';
 import {
   decorarKind,
   decorarResultText,
+  dicaLines,
   errorsText,
   notationAria,
   playbackStatus,
@@ -157,7 +158,14 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       li.appendChild(head);
       li.appendChild(el('p', 'objective', tStep(step, 'objetivo')));
       const det = el('details', 'dica');
-      det.append(el('summary', '', t('step.hint')), el('p', '', tStep(step, 'dica')));
+      det.appendChild(el('summary', '', t('step.hint')));
+      // uma linha por parágrafo; os rótulos dos blocos ("Como segurar"...) em negrito
+      for (const line of dicaLines(tStep(step, 'dica'))) {
+        const p = el('p', line.label ? 'dica-block' : 'dica-step');
+        if (line.label) p.appendChild(el('strong', '', `${line.label}:`));
+        if (line.text) p.appendChild(document.createTextNode(line.label ? ` ${line.text}` : line.text));
+        det.appendChild(p);
+      }
       li.appendChild(det);
 
       const actions = el('div', 'step-actions');

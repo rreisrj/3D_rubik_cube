@@ -121,3 +121,10 @@ Se um passo precisar de um verificador novo, adicione o predicado em `src/cube/p
 - A planificação 2D é só exibição.
 - No celular, o cubo ocupa a parte de cima da tela e o painel rola embaixo. Para rolar o painel, toque no painel, porque o toque no cubo gira camadas ou a câmera.
 - O build passa de 500 kB (Three.js). O Vite avisa, mas isso não afeta o uso.
+
+## Referências
+
+As instruções do método Fácil (títulos, objetivos, dicas e nomes dos algoritmos, em português e inglês) foram escritas nas palavras do próprio app, depois de comparar a ordem dos passos, o jeito de segurar o cubo e as regras de decisão com estes guias públicos de iniciante. Nenhum trecho foi copiado; os algoritmos continuam os do app, conferidos pelos testes.
+
+- Ruwix, método de iniciante: <https://ruwix.com/the-rubiks-cube/how-to-solve-the-rubiks-cube-beginners-method/>
+- Guia oficial da Rubik's: <https://rubiks.com/solve-guide>
