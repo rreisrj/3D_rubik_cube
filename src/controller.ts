@@ -1,6 +1,6 @@
 import type { Move } from './cube/notation';
 import { invertAlgorithm } from './cube/notation';
-import { applyMove, isSolved, type CubeState } from './cube/state';
+import { applyMove, createSolved, isSolved, type CubeState } from './cube/state';
 import { Session } from './session';
 
 /** Parte da CubeView usada pelo controlador (permite testar com um falso). */
@@ -11,6 +11,13 @@ export interface ViewLike {
   /** Volta a câmera à vista padrão (verde na frente, amarelo em cima). Opcional nos falsos. */
   resetCamera?(): void;
 }
+
+/** Duração (ms) de cada giro do embaralhar animado: ~2,4 s no total, entre 60 e 140 ms por giro. */
+export function scrambleMoveMs(n: number): number {
+  return Math.max(60, Math.min(140, Math.round(2400 / Math.max(1, n))));
+}
+
+export type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'solved';
 
 /** Ganchos de uma aula (Demonstrar/Praticar/Decorar). */
 export interface LessonHooks {
@@ -35,8 +42,9 @@ interface Lesson {
  *   A planificação 2D lê `state`, então mostra o estado final já durante a animação;
  *   quando a fila esvazia, a vista 3D é igual ao modelo.
  * - Desfazer aplica a inversa no modelo E a anima na vista.
- * - Resetar/embaralhar descartam a fila e fixam o estado final (`view.setState`).
- *   Embaralhar é INSTANTÂNEO (sem animação): 20 giros animados atrasariam o início do jogo.
+ * - Resetar descarta a fila e fixa o resolvido (`view.setState`). Embaralhar mostra o resolvido e enfileira os
+ *   giros do embaralhamento (`scrambleMoveMs`); o modelo já fica no estado final e jogadas do usuário entram depois na fila.
+ *   `loadScrambled` continua instantâneo (testes e depuração).
  * - Timer: armado ao embaralhar, inicia na 1ª jogada do usuário, para ao resolver.
  *   Desfazer não o afeta. Depois de resolver, o timer fica PARADO e congelado no tempo da
  *   resolução até o próximo embaralhar/resetar: desfazer ou novas jogadas não o reiniciam
@@ -52,6 +60,8 @@ interface Lesson {
 export class Controller {
   readonly session = new Session();
   onChange: () => void = () => {};
+  /** Eventos de jogo (som/efeitos): embaralhar, desfazer, resetar e resolver (fora de aula). */
+  onEvent: (e: ControllerEvent) => void = () => {};
   /** Ignora jogadas e desfazer do usuário (só vale durante uma aula). */
   inputLocked = false;
 
@@ -59,6 +69,7 @@ export class Controller {
   private startedAt: number | null = null;
   private stoppedAt: number | null = null;
   private lesson: Lesson | null = null;
+  private wasSolved = true;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -139,7 +150,10 @@ export class Controller {
     if (lesson) {
       lesson.hooks.onUndo?.(m);
       this.emit();
-    } else this.afterChange();
+    } else {
+      this.afterChange();
+      this.onEvent('undo');
+    }
   }
 
   reset(): void {
@@ -147,13 +161,21 @@ export class Controller {
     this.session.reset();
     this.clearTimer(false);
     this.view.setState(this.session.state);
+    this.wasSolved = true;
     this.emit();
+    this.onEvent('reset');
   }
 
   scramble(n = 20): void {
     this.leaveLessonSilently();
-    this.session.scramble(n);
-    this.afterScramble();
+    const moves = this.session.scramble(n); // o modelo já fica no estado final
+    this.clearTimer(true);
+    this.view.setState(createSolved());
+    const durationMs = scrambleMoveMs(n);
+    for (const m of moves) this.view.enqueue(m, { durationMs });
+    this.wasSolved = isSolved(this.session.state);
+    this.emit();
+    this.onEvent('scramble');
   }
 
   /** Embaralha com uma sequência dada (testes e depuração). */
@@ -223,6 +245,7 @@ export class Controller {
   private afterScramble(): void {
     this.clearTimer(true);
     this.view.setState(this.session.state);
+    this.wasSolved = isSolved(this.session.state);
     this.emit();
   }
 
@@ -233,8 +256,12 @@ export class Controller {
   }
 
   private afterChange(): void {
-    if (this.timerRunning && this.isSolved) this.stoppedAt = this.now();
+    const solved = this.isSolved;
+    if (this.timerRunning && solved) this.stoppedAt = this.now();
+    const justSolved = solved && !this.wasSolved && this.session.history.length > 0;
+    this.wasSolved = solved;
     this.emit();
+    if (justSolved) this.onEvent('solved');
   }
 
   private emit(): void {
