@@ -17,6 +17,10 @@
 .chip.lesson { background: #3b6df0; color: #fff; }
 .toolbar button:focus-visible, .toolbar select:focus-visible { outline: 2px solid #9db8ff; outline-offset: 2px; }
 .toolbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 10px 12px; max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
+@media (min-width: 701px) {
+  /* largura pelo conteúdo, limitada ao palco (sem isso o left:50% encolhia a barra à metade do palco e o botão Som abria mais uma linha) */
+  .toolbar { box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); }
+}
 .toolbar button, .toolbar select {
   font: inherit; font-size: 14px; color: #e8eefc; background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 8px 14px; cursor: pointer;
@@ -26,6 +30,16 @@
 .toolbar button.primary { background: #3b6df0; border-color: #3b6df0; }
 .toolbar label { font-size: 10px; letter-spacing: 0.14em; opacity: 0.7; display: flex; align-items: center; gap: 6px; }
 .toolbar option { color: #111; }
+.toolbar button.sound { display: inline-flex; align-items: center; gap: 6px; }
+.toolbar button.sound.on { border-color: rgba(157, 184, 255, 0.55); }
+.toolbar button.sound:not(.on) { opacity: 0.75; }
+.sound-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sound-icon .fill { fill: currentColor; }
+.sound-icon [hidden] { display: none; }
+@media (max-width: 900px), (pointer: coarse) {
+  /* toque: o botão de som tem alvo de 44px */
+  .toolbar button.sound { min-height: 44px; min-width: 44px; justify-content: center; }
+}
 .key-hint { flex: 1 0 100%; text-align: center; font-size: 11px; letter-spacing: 0.06em; opacity: 0.5; }
 .net-card { position: absolute; top: 16px; right: 16px; }
 .net-title { font-size: 10px; letter-spacing: 0.16em; opacity: 0.7; margin-bottom: 8px; }
@@ -46,4 +60,11 @@
   .toolbar button, .toolbar select { font-size: 13px; padding: 6px 9px; border-radius: 10px; }
   .key-hint { display: none; } /* teclado quase não existe no toque; a dica fica no title */
   .toolbar label { font-size: 0; gap: 0; } /* o texto "VELOCIDADE" segue como nome acessível do select */
+  /* só o ícone na barra estreita; "Som" continua como nome acessível */
+  .sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* a barra numa linha já ocupa a largura do celular: o Som flutua logo acima dela, no canto direito */
+  .toolbar button.sound {
+    position: absolute; right: 0; bottom: calc(100% + 8px); padding: 0; border-radius: 14px;
+    background: rgba(20, 32, 66, 0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
 }

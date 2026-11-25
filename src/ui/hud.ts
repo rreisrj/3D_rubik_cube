@@ -2,6 +2,7 @@ import './hud.css';
 import type { Controller } from '../controller';
 import { renderNet } from '../render/netView';
 import { el } from './dom';
+import { NullSound, type SoundPlayer } from '../audio/sound';
 
 const SPEEDS = [
   { label: 'Lento', ms: 600 },
@@ -18,7 +19,37 @@ export function formatTime(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
 }
 
-export function mountHud(root: HTMLElement, ctl: Controller): () => void {
+export interface HudDeps {
+  sound?: SoundPlayer;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Ícone de alto-falante: com ondas (ligado) ou com um X (mudo). Decorativo; o nome vem do texto "Som". */
+function speakerIcon(): { svg: SVGSVGElement; set: (on: boolean) => void } {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('sound-icon');
+  const path = (d: string) => {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+    return p;
+  };
+  path('M4 9h4l5-4v14l-5-4H4z').classList.add('fill');
+  const waves = [path('M16 9.5a3.5 3.5 0 0 1 0 5'), path('M18.5 7a7 7 0 0 1 0 10')];
+  const cross = [path('M16 9.5l5 5'), path('M21 9.5l-5 5')];
+  return {
+    svg,
+    set: (on) => {
+      waves.forEach((w) => w.toggleAttribute('hidden', !on));
+      cross.forEach((c) => c.toggleAttribute('hidden', on));
+    },
+  };
+}
+
+export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {}): () => void {
+  const sound = deps.sound ?? NullSound;
   const hud = el('div', 'hud');
   const cleanups: (() => void)[] = [];
 
@@ -70,6 +101,25 @@ export function mountHud(root: HTMLElement, ctl: Controller): () => void {
   cleanups.push(() => select.removeEventListener('change', onSpeed));
   speedLabel.appendChild(select);
   bar.appendChild(speedLabel);
+
+  // som: aria-pressed=true = som ligado; o ícone e o estilo mostram o estado
+  const icon = speakerIcon();
+  const soundBtn = btn('', 'sound', () => {
+    sound.setMuted(!sound.muted);
+    paintSound();
+    if (!sound.muted) sound.play('ok'); // confirma que voltou
+  });
+  const soundText = el('span', 'sound-label', 'Som');
+  soundBtn.append(icon.svg, soundText);
+  soundBtn.setAttribute('aria-label', 'Som'); // nome fixo; o estado vai no aria-pressed e o title só descreve
+  const paintSound = () => {
+    const on = !sound.muted;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.classList.toggle('on', on);
+    soundBtn.title = on ? 'Som ligado (clique para silenciar)' : 'Som mudo (clique para ligar)';
+    icon.set(on);
+  };
+  paintSound();
 
   const hint = el(
     'div',

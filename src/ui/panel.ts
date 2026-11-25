@@ -10,6 +10,7 @@ import { DemoPlayer, type DemoStatus } from '../practice/demoPlayer';
 import { ExampleRunner } from '../practice/exampleRunner';
 import { PracticeSession } from '../practice/practice';
 import { bindPractice, type PracticeEvent } from '../practice/practiceBinding';
+import { NullSound, type SoundEvent, type SoundPlayer } from '../audio/sound';
 import { button, el } from './dom';
 import { StepProgress, verifyStep } from './stepProgress';
 
@@ -25,6 +26,8 @@ export interface PanelDeps {
   progress?: StepProgress;
   /** Relógio em ms reais desde a época (o Decorar exige Date.now()). */
   now?: () => number;
+  /** Sons de retorno (acerto/erro/passo). Padrão: mudo. */
+  sound?: SoundPlayer;
 }
 
 const LEVELS: { nivel: Level; label: string }[] = [
@@ -77,6 +80,13 @@ function playbackStatus(st: DemoStatus, cur: number, moves: Move[], doneText: st
 export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   const { controller: ctl, view, decorar } = deps;
   const now = deps.now ?? (() => Date.now());
+  const sound = deps.sound ?? NullSound;
+  /** Som do evento do Praticar/Decorar (desfazer já estala pelo giro inverso). */
+  const PRACTICE_SOUND: Partial<Record<PracticeEvent['kind'], SoundEvent>> = { ok: 'ok', wrong: 'wrong', done: 'done' };
+  const practiceSound = (e: PracticeEvent) => {
+    const s = PRACTICE_SOUND[e.kind];
+    if (s) sound.play(s);
+  };
   const progress = deps.progress ?? new StepProgress();
   const flow = new DecorarFlow(decorar, now);
   const abort = new AbortController();
@@ -156,6 +166,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       cb.checked = progress.isDone(method.id, step.id);
       on(cb, 'change', () => {
         progress.setDone(method.id, step.id, cb.checked);
+        if (cb.checked) sound.play('stepDone');
         renderSteps();
         stepsCard.querySelector<HTMLInputElement>(`input[data-step="${step.id}"]`)?.focus();
       });
@@ -170,6 +181,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
         const { ok, text } = verifyStep(ctl, step.verificador);
         msg.textContent = text;
         msg.className = 'verify-msg ' + (ok ? 'yes' : 'no');
+        sound.play(ok ? 'stepYes' : 'stepNo');
       }, signal);
       vb.setAttribute('aria-label', `Verificar passo ${i + 1}: ${step.titulo}`);
       const exKey = `example:${step.id}`;
@@ -386,6 +398,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     ctl.enterLesson(start, {
       ...bindPractice(ctl, practice, (e) => {
         last = e;
+        practiceSound(e);
         update();
       }),
       onExit: onLessonExit,
@@ -419,6 +432,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     ctl.enterLesson(start, {
       ...bindPractice(ctl, practice, (e) => {
         last = e;
+        practiceSound(e);
         if (e.kind === 'done' && flow.phase === 'card') {
           flow.complete(practice.errors);
           renderTraining();
