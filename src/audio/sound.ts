@@ -16,6 +16,11 @@ export interface SoundPlayer {
   readonly muted: boolean;
   setMuted(v: boolean): void;
   unlock(): void;
+  /**
+   * Verdadeiro enquanto um gesto do usuário ainda pode destravar o áudio (contexto não criado ou suspenso).
+   * Ausente/falso: nada a destravar (já roda, ou não há Web Audio).
+   */
+  readonly needsGesture?: boolean;
 }
 
 /**
@@ -41,6 +46,8 @@ export const MASTER_GAIN = 0.25;
 export const MAX_VOICES = 8;
 /** Intervalo mínimo entre dois estalos de giro ('move'/'slice'); o excesso é descartado. */
 export const MIN_CLICK_GAP_MS = 35;
+/** Atraso da melodia de vitória depois do estalo final (> duração do estalo mais longo, 80 ms): não o corta. */
+export const SOLVED_DELAY_MS = 90;
 
 // Notas (Hz)
 const G4 = 392;
@@ -154,6 +161,8 @@ export class SoundEngine implements SoundPlayer {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private unlocked = false;
+  /** createContext devolveu null ou lançou: sem Web Audio, não tenta de novo. */
+  private unavailable = false;
   private live: LiveVoice[] = [];
   private lastClickMs = -Infinity;
   private clickCount = 0;
@@ -186,13 +195,23 @@ export class SoundEngine implements SoundPlayer {
     }
   }
 
+  get needsGesture(): boolean {
+    if (this.unavailable) return false;
+    if (!this.ctx) return true;
+    return this.ctx.state === 'suspended';
+  }
+
   /** Chamar dentro de um gesto do usuário: cria (uma vez) e retoma o AudioContext. */
   unlock(): void {
     this.unlocked = true;
+    if (this.unavailable) return;
     try {
       if (!this.ctx) {
         const ctx = this.createContext();
-        if (!ctx) return;
+        if (!ctx) {
+          this.unavailable = true;
+          return;
+        }
         const master = ctx.createGain();
         master.gain.value = MASTER_GAIN;
         master.connect(ctx.destination);
@@ -201,6 +220,7 @@ export class SoundEngine implements SoundPlayer {
       }
       this.resume();
     } catch {
+      this.unavailable = true;
       this.ctx = null;
       this.master = null;
     }
@@ -208,6 +228,16 @@ export class SoundEngine implements SoundPlayer {
 
   play(e: SoundEvent): void {
     if (!this.unlocked || this._muted || !this.ctx || !this.master) return;
+    // contexto suspenso (autoplay bloqueado, aba interrompida, iOS): currentTime parado; agendar aqui
+    // acumularia vozes que disparariam todas juntas no próximo resume(). Tenta retomar e descarta o som.
+    if (this.ctx.state !== 'running') {
+      try {
+        this.resume();
+      } catch {
+        // ignora
+      }
+      return;
+    }
     const recipe = RECIPES[e];
     const isClick = e === 'move' || e === 'slice';
     const t = this.now();
@@ -225,7 +255,6 @@ export class SoundEngine implements SoundPlayer {
     }
     const detune = isClick ? CLICK_DETUNE[this.clickCount % CLICK_DETUNE.length] : 1;
     try {
-      this.resume();
       const t0 = this.ctx.currentTime;
       for (const v of recipe) this.voice(v, t0, t, detune);
     } catch {
@@ -358,7 +387,7 @@ type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'solved';
  * Liga o som à vista e ao controlador:
  * - cada giro concluído estala ('slice' para M/E/S, 'move' para faces e x/y/z);
  * - "Desfazer" troca o estalo do giro inverso pelo som de desfazer (toca quando a animação termina);
- * - "Resolvido" toca a melodia logo depois do estalo do último giro;
+ * - "Resolvido" toca a melodia `SOLVED_DELAY_MS` depois do estalo do último giro;
  * - Embaralhar não tem som próprio: os giros animados já chacoalham.
  * Devolve a função que desfaz a ligação.
  */
@@ -366,10 +395,15 @@ export function wireSound(
   sound: SoundPlayer,
   view: { addMoveListener(fn: (m: Move) => void): () => void },
   controller: { onEvent: (e: ControllerEvent) => void },
+  defer: (fn: () => void, ms: number) => () => void = (fn, ms) => {
+    const id = setTimeout(fn, ms);
+    return () => clearTimeout(id);
+  },
 ): () => void {
   const prev = controller.onEvent;
   let undos = 0;
   let solved = false;
+  let cancelSolved: (() => void) | null = null;
   const off = view.addMoveListener((m) => {
     if (undos > 0) {
       undos--;
@@ -377,7 +411,11 @@ export function wireSound(
     } else sound.play(SLICES.has(m.face) ? 'slice' : 'move');
     if (solved) {
       solved = false;
-      sound.play('solved');
+      // um pouco depois, quando o estalo já acabou: a melodia não precisa cortar as vozes dele
+      cancelSolved = defer(() => {
+        cancelSolved = null;
+        sound.play('solved');
+      }, SOLVED_DELAY_MS);
     }
   });
   const onEvent = (e: ControllerEvent) => {
@@ -388,25 +426,32 @@ export function wireSound(
       // resetar/embaralhar descartam a fila de giros: pendências não valem mais
       undos = 0;
       solved = false;
+      cancelSolved?.();
+      cancelSolved = null;
     }
   };
   controller.onEvent = onEvent;
   return () => {
     off();
+    cancelSolved?.();
     if (controller.onEvent === onEvent) controller.onEvent = prev;
   };
 }
 
-/** Destrava o som no primeiro `pointerdown`/`keydown` (fase de captura) e sai. */
+/**
+ * Destrava o som nos gestos do usuário. O toque só "ativa" a página no pointerup/touchend/click (no iOS o
+ * resume() feito no pointerdown não vale), então escuta todos e só sai quando nada mais falta destravar
+ * (`needsGesture` falso: contexto rodando, ou sem Web Audio). Cada gesto chama `unlock()`, que retoma o contexto.
+ */
 export function unlockOnFirstGesture(
   target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
   sound: SoundPlayer,
 ): () => void {
-  const types = ['pointerdown', 'keydown'] as const;
+  const types = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
   const stop = () => types.forEach((t) => target.removeEventListener(t, handler, true));
   const handler = () => {
-    stop();
     sound.unlock();
+    if (!sound.needsGesture) stop();
   };
   types.forEach((t) => target.addEventListener(t, handler, true));
   return stop;

@@ -4,6 +4,7 @@ import {
   MAX_VOICES,
   NullSound,
   RECIPES,
+  SOLVED_DELAY_MS,
   SOUND_EVENTS,
   SoundEngine,
   recipeDuration,
@@ -256,6 +257,63 @@ describe('SoundEngine', () => {
     }
   });
 
+  it('contexto suspenso (resume sem efeito): não agenda nada, sem rajada ao voltar', () => {
+    const { ctx, engine, clock } = setup();
+    ctx.resume = () => {
+      ctx.resumes++;
+      return Promise.resolve(); // bloqueado: o estado não muda
+    };
+    ctx.state = 'suspended';
+    engine.unlock();
+    expect(engine.needsGesture).toBe(true);
+    for (let i = 0; i < 50; i++) {
+      engine.play(i % 3 ? 'move' : 'ok');
+      clock.advance(36);
+    }
+    expect(ctx.sources).toHaveLength(0);
+    expect(ctx.resumes).toBeGreaterThan(1); // tenta retomar de novo a cada som
+    ctx.state = 'running';
+    expect(engine.needsGesture).toBe(false);
+    engine.play('move');
+    expect(ctx.sources).toHaveLength(voicesOf('move'));
+  });
+
+  it('needsGesture: verdadeiro até o contexto rodar; falso se não há Web Audio', () => {
+    const { ctx, engine } = setup();
+    expect(engine.needsGesture).toBe(true); // ainda não destravou
+    engine.unlock();
+    expect(ctx.state).toBe('running');
+    expect(engine.needsGesture).toBe(false);
+    const none = new SoundEngine({ createContext: () => null, storage: null, now: () => 0 });
+    none.unlock();
+    expect(none.needsGesture).toBe(false);
+    let calls = 0;
+    const throwing = new SoundEngine({
+      createContext: () => {
+        calls++;
+        throw new Error('x');
+      },
+      storage: null,
+      now: () => 0,
+    });
+    throwing.unlock();
+    throwing.unlock();
+    expect(throwing.needsGesture).toBe(false);
+    expect(calls).toBe(1); // não tenta criar de novo a cada gesto
+  });
+
+  it('melodia tocada depois de SOLVED_DELAY_MS não corta o estalo anterior', () => {
+    const { ctx, engine, clock } = setup();
+    engine.unlock();
+    engine.play('slice');
+    const click = [...ctx.sources];
+    const scheduled = click.map((s) => s.stopped);
+    clock.advance(SOLVED_DELAY_MS);
+    engine.play('solved');
+    expect(click.map((s) => s.stopped)).toEqual(scheduled); // ninguém foi cortado
+    expect(ctx.sources).toHaveLength(voicesOf('slice') + voicesOf('solved'));
+  });
+
   it('setMuted(true) silencia e persiste; nova engine com o mesmo storage começa muda', () => {
     const storage = new MemStorage();
     const { ctx, engine } = setup({ storage });
@@ -380,9 +438,18 @@ function fakeWiring() {
   const view = { addMoveListener: (fn: (m: Move) => void) => (listeners.push(fn), () => listeners.splice(listeners.indexOf(fn), 1)) };
   const controller: { onEvent: (e: 'scramble' | 'undo' | 'reset' | 'solved') => void } = { onEvent: () => {} };
   const sound = new Recorder();
-  const off = wireSound(sound, view, controller);
+  const timers: { fn: () => void; ms: number; live: boolean }[] = [];
+  const defer = (fn: () => void, ms: number) => {
+    const t = { fn, ms, live: true };
+    timers.push(t);
+    return () => {
+      t.live = false;
+    };
+  };
+  const off = wireSound(sound, view, controller, defer);
   const done = (face: Move['face']) => listeners.forEach((f) => f({ face, turns: 1 } as Move));
-  return { sound, controller, done, off, listeners };
+  const flush = () => timers.splice(0).forEach((t) => t.live && t.fn());
+  return { sound, controller, done, off, listeners, timers, flush };
 }
 
 describe('wireSound', () => {
@@ -401,24 +468,33 @@ describe('wireSound', () => {
     expect(sound.played).toEqual(['undo', 'move']);
   });
 
-  it('resolvido: a melodia toca depois do estalo do último giro', () => {
-    const { sound, controller, done } = fakeWiring();
+  it('resolvido: a melodia toca SOLVED_DELAY_MS depois do estalo do último giro', () => {
+    const { sound, controller, done, timers, flush } = fakeWiring();
     controller.onEvent('solved');
     expect(sound.played).toEqual([]);
     done('M');
+    expect(sound.played).toEqual(['slice']); // o estalo termina antes da melodia
+    expect(timers.map((t) => t.ms)).toEqual([SOLVED_DELAY_MS]);
+    flush();
     expect(sound.played).toEqual(['slice', 'solved']);
     done('R');
+    flush();
     expect(sound.played).toEqual(['slice', 'solved', 'move']);
   });
 
-  it('resetar/embaralhar descartam pendências; embaralhar não toca nada extra', () => {
-    const { sound, controller, done } = fakeWiring();
+  it('resetar/embaralhar descartam pendências (até a melodia já agendada); embaralhar não toca nada extra', () => {
+    const { sound, controller, done, flush } = fakeWiring();
     controller.onEvent('undo');
     controller.onEvent('solved');
     controller.onEvent('reset');
     controller.onEvent('scramble');
     done('R');
     expect(sound.played).toEqual(['move']);
+    controller.onEvent('solved');
+    done('R');
+    controller.onEvent('reset');
+    flush();
+    expect(sound.played).toEqual(['move', 'move']);
   });
 
   it('preserva um onEvent anterior e a função devolvida desliga tudo', () => {
@@ -438,18 +514,65 @@ describe('wireSound', () => {
 });
 
 describe('unlockOnFirstGesture', () => {
-  it('destrava no primeiro pointerdown ou keydown e depois sai', () => {
+  function target() {
     const handlers = new Map<string, EventListener>();
-    const target = {
+    return {
+      handlers,
       addEventListener: (t: string, fn: EventListener) => handlers.set(t, fn),
       removeEventListener: (t: string) => handlers.delete(t),
     };
+  }
+
+  it('escuta pointerdown, pointerup, click, touchend e keydown (toque ativa no pointerup/click)', () => {
+    const tg = target();
+    unlockOnFirstGesture(tg, NullSound);
+    expect([...tg.handlers.keys()].sort()).toEqual(['click', 'keydown', 'pointerdown', 'pointerup', 'touchend']);
+  });
+
+  for (const type of ['pointerup', 'click', 'touchend', 'keydown', 'pointerdown']) {
+    it(`${type} destrava e, com o contexto rodando, sai`, () => {
+      const tg = target();
+      let unlocks = 0;
+      const sound = { ...new Recorder(), needsGesture: true, unlock: () => (unlocks++, (sound.needsGesture = false)) };
+      unlockOnFirstGesture(tg, sound as unknown as SoundPlayer);
+      tg.handlers.get(type)!(new Event(type));
+      expect(unlocks).toBe(1);
+      expect(tg.handlers.size).toBe(0);
+    });
+  }
+
+  it('fica escutando enquanto o contexto não roda e retoma a cada gesto', () => {
+    const tg = target();
     let unlocks = 0;
-    const sound = { ...new Recorder(), unlock: () => unlocks++ } as unknown as SoundPlayer;
-    unlockOnFirstGesture(target, sound);
-    expect([...handlers.keys()].sort()).toEqual(['keydown', 'pointerdown']);
-    handlers.get('keydown')!(new Event('keydown'));
-    expect(unlocks).toBe(1);
-    expect(handlers.size).toBe(0);
+    const sound = { ...new Recorder(), needsGesture: true, unlock: () => unlocks++ };
+    unlockOnFirstGesture(tg, sound as unknown as SoundPlayer);
+    tg.handlers.get('pointerdown')!(new Event('pointerdown')); // toque: o pointerdown não ativa no iOS
+    expect(tg.handlers.size).toBe(5);
+    tg.handlers.get('pointerup')!(new Event('pointerup'));
+    expect(unlocks).toBe(2);
+    sound.needsGesture = false; // o resume() resolveu
+    tg.handlers.get('click')!(new Event('click'));
+    expect(unlocks).toBe(3);
+    expect(tg.handlers.size).toBe(0);
+  });
+
+  it('com a engine real: sai só quando o contexto passa a rodar', () => {
+    const tg = target();
+    const ctx = new FakeCtx();
+    ctx.state = 'suspended';
+    let allow = false;
+    ctx.resume = () => {
+      ctx.resumes++;
+      if (allow) ctx.state = 'running';
+      return Promise.resolve();
+    };
+    const engine = new SoundEngine({ createContext: () => ctx as unknown as AudioContext, storage: null, now: () => 0 });
+    unlockOnFirstGesture(tg, engine);
+    tg.handlers.get('pointerdown')!(new Event('pointerdown'));
+    expect(tg.handlers.size).toBe(5);
+    allow = true;
+    tg.handlers.get('click')!(new Event('click'));
+    expect(ctx.state).toBe('running');
+    expect(tg.handlers.size).toBe(0);
   });
 });
