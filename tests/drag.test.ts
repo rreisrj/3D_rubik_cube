@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Face, Move } from '../src/cube/notation';
 import { applyMove, createSolved, type Vec3 } from '../src/cube/state';
-import { moveFromDrag, attachDrag, DRAG_MIN_WORLD } from '../src/render/drag';
+import { moveFromDrag, moveFromKey, attachKeys, attachDrag, DRAG_MIN_WORLD } from '../src/render/drag';
 
 const NORMAL: Record<Face, Vec3> = {
   U: [0, 1, 0],
@@ -100,15 +100,38 @@ describe('moveFromDrag: limiar, ambiguidade e eixo dominante', () => {
   it('só conta o componente no plano da face (profundidade ignorada)', () => {
     expect(moveFromDrag('F', [0, 1, 1], [0, 0, 5])).toBeNull();
   });
-  it('centro da face -> null (camada do meio, sem fatias na v1)', () => {
-    for (const d of [[big, 0, 0], [-big, 0, 0], [0, big, 0], [0, -big, 0]] as Vec3[])
-      expect(moveFromDrag('F', [0, 0, 1], d)).toBeNull();
+  it('centro da face arrastado: fatia M/E (v1.1)', () => {
+    expect(fmt(moveFromDrag('F', [0, 0, 1], [0, big, 0]))).toBe("M'");
+    expect(fmt(moveFromDrag('F', [0, 0, 1], [0, -big, 0]))).toBe('M');
+    expect(fmt(moveFromDrag('F', [0, 0, 1], [big, 0, 0]))).toBe('E');
+    expect(fmt(moveFromDrag('F', [0, 0, 1], [-big, 0, 0]))).toBe("E'");
   });
-  it('aresta: arrastar ao longo da camada do meio -> null', () => {
-    // aresta F-U (0,1,1) arrastada para cima: camada x=0 -> fatia M
-    expect(moveFromDrag('F', [0, 1, 1], [0, big, 0])).toBeNull();
-    // aresta F-R (1,0,1) arrastada para a direita: camada y=0 -> fatia E
-    expect(moveFromDrag('F', [1, 0, 1], [big, 0, 0])).toBeNull();
+  it('aresta: arrastar ao longo da camada do meio gira a fatia', () => {
+    // aresta F-U (0,1,1) arrastada para cima: camada x=0 -> M'
+    expect(fmt(moveFromDrag('F', [0, 1, 1], [0, big, 0]))).toBe("M'");
+    // aresta F-R (1,0,1) arrastada para a direita: camada y=0 -> E
+    expect(fmt(moveFromDrag('F', [1, 0, 1], [big, 0, 0]))).toBe('E');
+  });
+  it('fatia S: face U, centro em z=0 arrastado para +x', () => {
+    expect(fmt(moveFromDrag('U', [0, 1, 0], [big, 0, 0]))).toBe('S');
+    expect(fmt(moveFromDrag('U', [0, 1, 0], [-big, 0, 0]))).toBe("S'");
+  });
+  it('fatia: peça tocada anda no sentido do arrasto (oráculo = applyMove)', () => {
+    for (const [face, pos, d] of [
+      ['F', [0, 0, 1], [0, big, 0]],
+      ['F', [0, 0, 1], [big, 0, 0]],
+      ['U', [0, 1, 0], [big, 0, 0]],
+      ['R', [1, 0, 0], [0, 0, big]],
+    ] as [Face, Vec3, Vec3][]) {
+      const mv = moveFromDrag(face, pos, d)!;
+      const n = NORMAL[face];
+      const after = applyMove(createSolved(), mv).cubies.find((c) => c.home.join() === pos.join())!;
+      const stick = [0, 1, 2].map(
+        (i) => after.pos[i] + 0.5 * (after.rot[i][0] * n[0] + after.rot[i][1] * n[1] + after.rot[i][2] * n[2]),
+      );
+      const disp = [0, 1, 2].map((i) => stick[i] - (pos[i] + 0.5 * n[i]));
+      expect(disp[0] * d[0] + disp[1] * d[1] + disp[2] * d[2], `${face} ${fmt(mv)}`).toBeGreaterThan(0);
+    }
   });
   it('arrasto diagonal escolhe o eixo dominante', () => {
     expect(fmt(moveFromDrag('F', [1, 1, 1], [0.9, 0.3, 0]))).toBe("U'");
@@ -177,5 +200,56 @@ describe('attachDrag (view e canvas falsos)', () => {
     expect(t.canvas.style.touchAction).toBe('auto');
     t.fire('pointerdown', 100, 100);
     expect(t.orbit).toEqual([false, true, true]); // só o finish() do disposer
+  });
+});
+
+describe('moveFromKey', () => {
+  const ev = (key: string, o: Partial<{ shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; repeat: boolean }> = {}) =>
+    fmt(moveFromKey({ key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...o }));
+  it('letras mapeiam para movimentos; shift = anti-horário', () => {
+    expect(ev('r')).toBe('R');
+    expect(ev('R', { shiftKey: true })).toBe("R'");
+    expect(ev('m')).toBe('M');
+    expect(ev('Z', { shiftKey: true })).toBe("z'");
+    expect(ev('x')).toBe('x');
+    for (const k of 'rludfbmesxyz') expect(ev(k)).not.toBeNull();
+  });
+  it('ignora Ctrl/Meta/Alt, repeat e teclas desconhecidas', () => {
+    expect(ev('x', { ctrlKey: true })).toBeNull();
+    expect(ev('x', { metaKey: true })).toBeNull();
+    expect(ev('x', { altKey: true })).toBeNull();
+    expect(ev('1')).toBeNull();
+    expect(ev('r', { repeat: true })).toBeNull();
+  });
+});
+
+describe('attachKeys (alvo falso, sem DOM)', () => {
+  it('dispara, ignora select/input/textarea/contenteditable e para após o descarte', () => {
+    let fn: ((e: unknown) => void) | null = null;
+    const target = {
+      addEventListener: (t: string, f: (e: unknown) => void) => {
+        if (t === 'keydown') fn = f;
+      },
+      removeEventListener: (t: string, f: unknown) => {
+        if (t === 'keydown' && fn === f) fn = null;
+      },
+    };
+    const got: Move[] = [];
+    const off = attachKeys(target as unknown as Document, (m) => got.push(m));
+    const key = (k: string, tgt: unknown, shiftKey = false) =>
+      fn?.({ key: k, shiftKey, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: tgt, preventDefault: () => {} });
+    key('r', { tagName: 'DIV' });
+    expect(got.map(fmt)).toEqual(['R']);
+    key('r', { tagName: 'SELECT' });
+    key('r', { tagName: 'INPUT' });
+    key('r', { tagName: 'TEXTAREA' });
+    key('r', { tagName: 'DIV', isContentEditable: true });
+    expect(got).toHaveLength(1);
+    key('u', { tagName: 'BODY' }, true);
+    expect(got.map(fmt)).toEqual(['R', "U'"]);
+    off();
+    expect(fn).toBeNull();
+    key('r', { tagName: 'DIV' });
+    expect(got).toHaveLength(2);
   });
 });

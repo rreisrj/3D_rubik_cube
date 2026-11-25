@@ -1,5 +1,5 @@
 import { CubeView } from './render/cubeView';
-import { attachDrag } from './render/drag';
+import { attachDrag, attachKeys } from './render/drag';
 import { Controller } from './controller';
 import { METHODS } from './methods';
 import { Decorar } from './practice/decorar';
@@ -9,6 +9,7 @@ import { mountPanel } from './ui/panel';
 const view = new CubeView(document.getElementById('app')!);
 const controller = new Controller(view);
 attachDrag(view, (m) => controller.userMove(m));
+attachKeys(document, (m) => controller.userMove(m));
 mountHud(document.getElementById('stage')!, controller);
 
 const algIds = METHODS.filter((m) => m.disponivel).flatMap((m) => m.passos.flatMap((s) => s.algoritmos.map((a) => a.id)));

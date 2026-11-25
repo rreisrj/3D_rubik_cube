@@ -1,4 +1,4 @@
-import type { Face, Move } from '../cube/notation';
+import type { Face, Move, MoveName } from '../cube/notation';
 import type { Vec3 } from '../cube/state';
 
 /** Parte da CubeView usada pelo arrasto (permite testar com um falso). */
@@ -22,12 +22,15 @@ const NORMALS: Record<Face, Vec3> = {
   F: [0, 0, 1],
   B: [0, 0, -1],
 };
+/** Fatia de cada eixo de giro (0=x -> M, 1=y -> E, 2=z -> S) e o sinal do eixo em que ela é horária. */
+const SLICE_OF_AXIS: Record<number, MoveName> = { 0: 'M', 1: 'E', 2: 'S' };
+const SLICE_SIGN: Record<string, number> = { M: 1, E: 1, S: -1 };
 const FACE_OF_AXIS: Record<number, [Face, Face]> = { 0: ['L', 'R'], 1: ['D', 'U'], 2: ['B', 'F'] };
 
 /**
  * Lógica pura. `face` = face tocada, `hitCubiePos` = posição da peça tocada,
  * `dragDir` = arrasto em coordenadas do mundo. Só conta o componente no plano
- * da face; o eixo dominante escolhe a direção. Camada do meio (v1 sem fatias),
+ * da face; o eixo dominante escolhe a direção. Camada do meio -> fatia M/E/S;
  * arrasto curto ou fora da face -> null.
  */
 export function moveFromDrag(
@@ -59,8 +62,12 @@ export function moveFromDrag(
   ];
   const kAxis = k[0] !== 0 ? 0 : k[1] !== 0 ? 1 : 2;
   const layer = hitCubiePos[kAxis];
-  if (layer !== 1 && layer !== -1) return null; // camada do meio
   const kSign = k[kAxis];
+  if (layer === 0) {
+    const name = SLICE_OF_AXIS[kAxis];
+    return { face: name, turns: kSign === SLICE_SIGN[name] ? 1 : 3 };
+  }
+  if (layer !== 1 && layer !== -1) return null;
   // horário visto de fora = rotação à direita em torno de -normal da camada
   const clockwise = kSign === -layer;
   return { face: FACE_OF_AXIS[kAxis][layer === 1 ? 1 : 0], turns: clockwise ? 1 : 3 };
@@ -151,4 +158,44 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void): () => voi
     finish();
     canvas.style.touchAction = prevTouchAction;
   };
+}
+
+const KEY_MOVES = 'rludfbmesxyz';
+
+/** Tecla -> jogada (Shift = anti-horário). Ctrl/Meta/Alt, repetição e outras teclas -> null. */
+export function moveFromKey(e: {
+  key: string;
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  repeat?: boolean;
+}): Move | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
+  if (e.key.length !== 1) return null;
+  const k = e.key.toLowerCase();
+  if (!KEY_MOVES.includes(k)) return null;
+  const name = ('xyz'.includes(k) ? k : k.toUpperCase()) as MoveName;
+  return { face: name, turns: e.shiftKey ? 3 : 1 };
+}
+
+interface KeyTargetLike {
+  tagName?: string;
+  isContentEditable?: boolean;
+}
+
+/** Liga o teclado; ignora o que é digitado em campos de formulário. Devolve o descarte. */
+export function attachKeys(target: Document | HTMLElement, onMove: (m: Move) => void): () => void {
+  const handler = (ev: Event) => {
+    const e = ev as KeyboardEvent;
+    const t = e.target as KeyTargetLike | null;
+    const tag = t?.tagName?.toUpperCase();
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
+    const m = moveFromKey(e);
+    if (!m) return;
+    e.preventDefault();
+    onMove(m);
+  };
+  target.addEventListener('keydown', handler);
+  return () => target.removeEventListener('keydown', handler);
 }

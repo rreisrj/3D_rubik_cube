@@ -71,6 +71,14 @@ export function mountHud(root: HTMLElement, ctl: Controller): () => void {
   speedLabel.appendChild(select);
   bar.appendChild(speedLabel);
 
+  const hint = el(
+    'div',
+    'key-hint',
+    'Teclas: R L U D F B · M E S · x y z · Shift inverte',
+  );
+  hint.title = 'Teclas giram o cubo: R L U D F B (faces), M E S (fatias do meio), x y z (cubo inteiro). Shift inverte o sentido. Arrastar uma peça do meio gira a fatia.';
+  bar.appendChild(hint);
+
   hud.append(stats, net, bar);
   root.appendChild(hud);
 
