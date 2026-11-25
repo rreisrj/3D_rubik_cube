@@ -5,6 +5,6 @@ export * from './types';
 
 export const METHODS: MethodDef[] = [
   FACIL,
-  { id: 'medio', nome: 'Médio', nivel: 'medio', disponivel: false, passos: [] },
-  { id: 'dificil', nome: 'Difícil', nivel: 'dificil', disponivel: false, passos: [] },
+  { id: 'medio', nivel: 'medio', disponivel: false, passos: [] },
+  { id: 'dificil', nivel: 'dificil', disponivel: false, passos: [] },
 ];

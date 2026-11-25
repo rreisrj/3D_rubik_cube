@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseAlgorithm, invertAlgorithm } from '../src/cube/notation';
 import { createSolved, applyAlgorithm } from '../src/cube/state';
 import { PREDICATES } from '../src/cube/predicates';
+import { tStep } from '../src/i18n/methods';
 import { METHODS } from '../src/methods';
 import type { AlgorithmDef } from '../src/methods/types';
 
@@ -44,9 +45,9 @@ describe('methods data', () => {
   it('every Fácil step has pt-BR text and unique ids', () => {
     const ids = new Set<string>();
     for (const p of facil.passos) {
-      expect(p.titulo.length).toBeGreaterThan(3);
-      expect(p.objetivo.length).toBeGreaterThan(10);
-      expect(p.dica.length).toBeGreaterThan(10);
+      expect(tStep(p, 'titulo').length).toBeGreaterThan(3);
+      expect(tStep(p, 'objetivo').length).toBeGreaterThan(10);
+      expect(tStep(p, 'dica').length).toBeGreaterThan(10);
       ids.add(p.id);
       for (const a of p.algoritmos) ids.add(a.id);
     }

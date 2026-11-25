@@ -4,7 +4,6 @@ export type Level = 'facil' | 'medio' | 'dificil';
 
 export interface AlgorithmDef {
   id: string;
-  nome: string;
   notacao: string;
   /** Movimentos a partir do cubo resolvido que montam o estado inicial do passo. */
   setup: string;
@@ -18,9 +17,6 @@ export interface AlgorithmDef {
 
 export interface StepDef {
   id: string;
-  titulo: string;
-  objetivo: string;
-  dica: string;
   verificador: PredicateId;
   algoritmos: AlgorithmDef[];
   /**
@@ -33,7 +29,6 @@ export interface StepDef {
 
 export interface MethodDef {
   id: string;
-  nome: string;
   nivel: Level;
   disponivel: boolean;
   passos: StepDef[];

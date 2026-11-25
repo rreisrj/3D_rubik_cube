@@ -7,7 +7,6 @@ import type { AlgorithmDef } from '../src/methods/types';
 
 const mk = (notacao: string, extra: Partial<AlgorithmDef> = {}): AlgorithmDef => ({
   id: 't',
-  nome: 't',
   notacao,
   setup: '',
   alvo: 'solvedState',

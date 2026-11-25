@@ -23,9 +23,9 @@ let store: LangStorage | null = null;
 const listeners = new Set<(l: Lang) => void>();
 
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
-  const text = DICTS[current][key] ?? DICTS.pt[key] ?? key;
+  const text = DICTS[current][key] || DICTS.pt[key] || key;
   if (!params) return text;
-  return text.replace(/\{([^}]+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
+  return text.replace(/\{([^}]+)\}/g, (m, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : m));
 }
 
 export function getLang(): Lang {
@@ -33,7 +33,7 @@ export function getLang(): Lang {
 }
 
 export function setLang(l: Lang): void {
-  if (l === current) return;
+  const changed = l !== current;
   current = l;
   try {
     store?.setItem(LANG_KEY, JSON.stringify({ v: 1, lang: l }));
@@ -41,7 +41,14 @@ export function setLang(l: Lang): void {
     // armazenamento cheio/bloqueado: a escolha vale só nesta sessão
   }
   if (typeof document !== 'undefined') document.documentElement.lang = l === 'en' ? 'en' : 'pt-BR';
-  for (const fn of [...listeners]) fn(l);
+  if (!changed) return;
+  for (const fn of [...listeners]) {
+    try {
+      fn(l);
+    } catch {
+      // um assinante com defeito não impede os demais
+    }
+  }
 }
 
 export function onLangChange(fn: (l: Lang) => void): () => void {

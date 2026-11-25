@@ -4,11 +4,12 @@ import { PREDICATES } from '../src/cube/predicates';
 import { applyAlgorithm, createSolved } from '../src/cube/state';
 import { FACIL } from '../src/methods/facil';
 import { exemploDoPasso } from '../src/methods/exemplo';
+import { tStep } from '../src/i18n/methods';
 import { demoSteps } from '../src/practice/demo';
 
 describe('exemploDoPasso (dados do "Ver exemplo")', () => {
   FACIL.passos.forEach((step, i) => {
-    it(`passo ${i + 1} (${step.titulo}): preparo deixa os anteriores prontos e este não; a solução o resolve`, () => {
+    it(`passo ${i + 1} (${tStep(step, 'titulo')}): preparo deixa os anteriores prontos e este não; a solução o resolve`, () => {
       const { preparo, solucao } = exemploDoPasso(step);
       expect(solucao.length).toBeGreaterThan(0);
       const P = applyAlgorithm(createSolved(), preparo);

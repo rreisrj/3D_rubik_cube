@@ -25,7 +25,7 @@ class FakeView implements ViewLike {
 
 const A = (x: string) => parseAlgorithm(x);
 const M = (x: string) => A(x)[0];
-const alg: AlgorithmDef = { id: 'sexy', nome: 'x', notacao: "R U R' U'", setup: "U R U' R'", alvo: 'solvedState', preserva: [] };
+const alg: AlgorithmDef = { id: 'sexy', notacao: "R U R' U'", setup: "U R U' R'", alvo: 'solvedState', preserva: [] };
 
 const mk = () => {
   const view = new FakeView();

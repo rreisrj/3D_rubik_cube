@@ -76,7 +76,7 @@ describe('DemoPlayer', () => {
 });
 
 describe('notationCursor', () => {
-  const alg: AlgorithmDef = { id: 'x', nome: 'x', notacao: "R U R' U'", setup: '', repeticoes: 3, alvo: 'solvedState', preserva: [] };
+  const alg: AlgorithmDef = { id: 'x', notacao: "R U R' U'", setup: '', repeticoes: 3, alvo: 'solvedState', preserva: [] };
   it('maps a move index of the expanded sequence to repetition and token', () => {
     expect(notationCursor(alg, 0)).toEqual({ rep: 1, reps: 3, token: 0 });
     expect(notationCursor(alg, 5)).toEqual({ rep: 2, reps: 3, token: 1 });

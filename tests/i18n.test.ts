@@ -49,6 +49,30 @@ describe('t', () => {
   });
 });
 
+describe('t (robustez)', () => {
+  it('marcador com nome herdado de Object.prototype fica como está', () => {
+    const k = 'app.title' as MessageKey;
+    const orig = pt[k];
+    (pt as Record<string, string>)[k] = 'a {constructor} b {toString}';
+    try {
+      expect(t(k, { x: 1 })).toBe('a {constructor} b {toString}');
+    } finally {
+      (pt as Record<string, string>)[k] = orig;
+    }
+  });
+  it('entrada vazia no inglês cai no português', () => {
+    const k = 'lang.label' as MessageKey;
+    const orig = en[k];
+    (en as Record<string, string>)[k] = '';
+    try {
+      setLang('en');
+      expect(t(k)).toBe('Idioma');
+    } finally {
+      (en as Record<string, string>)[k] = orig;
+    }
+  });
+});
+
 describe('detectLang', () => {
   it('language en* vira en; pt e outros viram pt', () => {
     expect(detectLang({ language: 'en-US' })).toBe('en');
@@ -94,6 +118,22 @@ describe('setLang', () => {
     setLang('en');
     expect(fn).toHaveBeenCalledTimes(1);
     expect(fn).toHaveBeenCalledWith('en');
+  });
+  it('persiste a escolha mesmo quando igual ao idioma atual, sem notificar', () => {
+    const s = memStorage();
+    initLang({ storage: s, nav: { language: 'pt-BR' } });
+    const fn = vi.fn();
+    onLangChange(fn);
+    setLang('pt');
+    expect(s.data.get(LANG_KEY)).toBe('{"v":1,"lang":"pt"}');
+    expect(fn).not.toHaveBeenCalled();
+  });
+  it('assinante que lança não impede os outros nem derruba setLang', () => {
+    const ok = vi.fn();
+    onLangChange(() => { throw new Error('boom'); });
+    onLangChange(ok);
+    expect(() => setLang('en')).not.toThrow();
+    expect(ok).toHaveBeenCalledWith('en');
   });
   it('setItem que lança não derruba', () => {
     initLang({ storage: { getItem: () => null, setItem: () => { throw new Error('cheio'); } }, nav: { language: 'pt-BR' } });

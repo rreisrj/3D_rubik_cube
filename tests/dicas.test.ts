@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseAlgorithm, invertAlgorithm, formatAlgorithm, type Move } from '../src/cube/notation';
 import { createSolved, applyAlgorithm, type CubeState, type Cubie } from '../src/cube/state';
 import { PREDICATES as P } from '../src/cube/predicates';
+import { tStep } from '../src/i18n/methods';
 import { METHODS } from '../src/methods';
 
 // Fatos de orientação citados nas `dica` dos passos 4 a 6, verificados por simulação.
@@ -238,8 +239,8 @@ describe('passo 3: camada do meio (aresta para a direita / para a esquerda)', ()
   });
 
   it('a dica cita o giro do cubo inteiro e o caso travado', () => {
-    expect(step3.dica).toMatch(/gire o cubo inteiro \(branco embaixo\)/);
-    expect(step3.dica).toMatch(/Se não houver aresta sem amarelo em cima/);
+    expect(tStep(step3, 'dica')).toMatch(/gire o cubo inteiro \(branco embaixo\)/);
+    expect(tStep(step3, 'dica')).toMatch(/Se não houver aresta sem amarelo em cima/);
   });
 
   it('seguindo a dica (camada de cima, giro do cubo, direita/esquerda pela cor de cima; travado -> soltar) fecha a camada do meio', () => {
