@@ -138,7 +138,8 @@ export class CubeView {
     this.canvas.style.height = '100%';
     this.camera.aspect = w / h;
     // em telas estreitas, afasta a câmera para o cubo caber
-    this.camera.fov = w / h < 1 ? 38 / Math.max(w / h, 0.6) : 38;
+    // em telas baixas (tablet deitado/retrato curto), afasta também para o cubo ficar livre da barra
+    this.camera.fov = w / h < 1 ? 38 / Math.max(w / h, 0.6) : 38 * Math.max(1, 680 / h);
     this.camera.updateProjectionMatrix();
   }
 

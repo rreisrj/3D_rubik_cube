@@ -436,7 +436,7 @@ class Recorder implements SoundPlayer {
 function fakeWiring() {
   const listeners: ((m: Move) => void)[] = [];
   const view = { addMoveListener: (fn: (m: Move) => void) => (listeners.push(fn), () => listeners.splice(listeners.indexOf(fn), 1)) };
-  const controller: { onEvent: (e: 'scramble' | 'undo' | 'reset' | 'solved') => void } = { onEvent: () => {} };
+  const controller: { onEvent: (e: 'scramble' | 'undo' | 'reset' | 'solved' | 'lesson') => void } = { onEvent: () => {} };
   const sound = new Recorder();
   const timers: { fn: () => void; ms: number; live: boolean }[] = [];
   const defer = (fn: () => void, ms: number) => {
@@ -497,11 +497,24 @@ describe('wireSound', () => {
     expect(sound.played).toEqual(['move', 'move']);
   });
 
+  it('entrar/sair de aula descarta undo e resolvido pendentes', () => {
+    const { sound, controller, done, flush } = fakeWiring();
+    controller.onEvent('undo');
+    controller.onEvent('lesson');
+    done('R');
+    expect(sound.played).toEqual(['move']);
+    controller.onEvent('solved');
+    done('R');
+    controller.onEvent('lesson');
+    flush();
+    expect(sound.played).toEqual(['move', 'move']);
+  });
+
   it('preserva um onEvent anterior e a função devolvida desliga tudo', () => {
     const listeners: ((m: Move) => void)[] = [];
     const view = { addMoveListener: (fn: (m: Move) => void) => (listeners.push(fn), () => listeners.splice(listeners.indexOf(fn), 1)) };
     const seen: string[] = [];
-    const prev = (e: 'scramble' | 'undo' | 'reset' | 'solved') => seen.push(e);
+    const prev = (e: 'scramble' | 'undo' | 'reset' | 'solved' | 'lesson') => seen.push(e);
     const controller = { onEvent: prev };
     const sound = new Recorder();
     const off = wireSound(sound, view, controller);

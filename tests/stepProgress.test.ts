@@ -109,16 +109,20 @@ describe('Controller: resolver num referencial girado', () => {
     c.onEvent = (e) => events.push(e);
     c.loadScrambled(parseAlgorithm("R U F'"));
     t = 100;
-    c.userMove(parseAlgorithm('x')[0]); // 1ª jogada: inicia o cronômetro
-    expect(c.timerRunning).toBe(true);
+    c.userMove(parseAlgorithm('x')[0]); // girar o cubo inteiro não inicia o cronômetro
+    expect(c.timerRunning).toBe(false);
     // depois de x, a face de frente original está em cima: F vira U, U vira B, R continua R
+    const [u, b, r] = parseAlgorithm("U B' R'");
+    t = 200;
+    c.userMove(u); // 1ª jogada de face: inicia o cronômetro
     t = 400;
-    for (const m of parseAlgorithm("U B' R'")) c.userMove(m);
+    c.userMove(b);
+    c.userMove(r);
     expect(c.isSolved).toBe(true);
     expect(c.timerRunning).toBe(false);
-    expect(c.elapsedMs()).toBe(300);
+    expect(c.elapsedMs()).toBe(200);
     expect(events.filter((e) => e === 'solved')).toHaveLength(1);
     t = 900;
-    expect(c.elapsedMs()).toBe(300);
+    expect(c.elapsedMs()).toBe(200);
   });
 });

@@ -259,6 +259,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   let update: () => void = () => {};
   /** Botão (por `data-origin`) que abriu a aula: recebe o foco ao "Voltar ao meu cubo". */
   let origin: string | null = null;
+  let exampleRun = 0;
 
   const onLessonExit = () => {
     activity = null;
@@ -341,12 +342,13 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
    */
   const startExample = (step: StepDef) => {
     const back = origin;
+    const run = ++exampleRun; // token da execução: a anterior, ao sair por causa desta, não mexe no `origin`
     examples.start(step, {
       onExit: () => {
         // terminou sozinho ou pelo botão: o foco que estava no cartão volta ao "Ver exemplo"
         const hadFocus = activityCard.contains(document.activeElement);
         onLessonExit();
-        if (origin === back) origin = null;
+        if (run === exampleRun) origin = null;
         if (hadFocus && back) panel.querySelector<HTMLButtonElement>(`button[data-origin="${back}"]`)?.focus();
       },
       onProgress: () => update(),

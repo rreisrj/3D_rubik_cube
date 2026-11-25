@@ -182,7 +182,10 @@ export function moveFromKey(e: {
 interface KeyTargetLike {
   tagName?: string;
   isContentEditable?: boolean;
+  type?: string;
 }
+
+const NON_TEXT_INPUTS = ['checkbox', 'radio', 'button', 'range'];
 
 /** Liga o teclado; ignora o que é digitado em campos de formulário. Devolve o descarte. */
 export function attachKeys(target: Document | HTMLElement, onMove: (m: Move) => void): () => void {
@@ -190,7 +193,8 @@ export function attachKeys(target: Document | HTMLElement, onMove: (m: Move) => 
     const e = ev as KeyboardEvent;
     const t = e.target as KeyTargetLike | null;
     const tag = t?.tagName?.toUpperCase();
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
+    if (tag === 'TEXTAREA' || t?.isContentEditable) return;
+    if (tag === 'INPUT' && !NON_TEXT_INPUTS.includes((t?.type ?? 'text').toLowerCase())) return;
     const m = moveFromKey(e);
     if (!m) return;
     e.preventDefault();

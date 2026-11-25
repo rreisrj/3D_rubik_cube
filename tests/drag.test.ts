@@ -223,6 +223,30 @@ describe('moveFromKey', () => {
   });
 });
 
+describe('attachKeys em select e checkbox', () => {
+  it('gira o cubo e impede o type-ahead; setas passam intactas', () => {
+    let fn: ((e: unknown) => void) | null = null;
+    const target = {
+      addEventListener: (_t: string, f: (e: unknown) => void) => {
+        fn = f;
+      },
+      removeEventListener: () => {},
+    };
+    const got: Move[] = [];
+    attachKeys(target as unknown as Document, (m) => got.push(m));
+    let prevented = 0;
+    const key = (k: string, tgt: unknown) =>
+      fn?.({ key: k, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: tgt, preventDefault: () => prevented++ });
+    key('r', { tagName: 'SELECT' });
+    key('l', { tagName: 'INPUT', type: 'checkbox' });
+    expect(got.map(fmt)).toEqual(['R', 'L']);
+    expect(prevented).toBe(2);
+    key('ArrowDown', { tagName: 'SELECT' });
+    expect(got).toHaveLength(2);
+    expect(prevented).toBe(2);
+  });
+});
+
 describe('attachKeys (alvo falso, sem DOM)', () => {
   it('dispara, ignora select/input/textarea/contenteditable e para após o descarte', () => {
     let fn: ((e: unknown) => void) | null = null;
@@ -240,7 +264,7 @@ describe('attachKeys (alvo falso, sem DOM)', () => {
       fn?.({ key: k, shiftKey, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: tgt, preventDefault: () => {} });
     key('r', { tagName: 'DIV' });
     expect(got.map(fmt)).toEqual(['R']);
-    key('r', { tagName: 'SELECT' });
+    key('r', { tagName: 'INPUT', type: 'text' });
     key('r', { tagName: 'INPUT' });
     key('r', { tagName: 'TEXTAREA' });
     key('r', { tagName: 'DIV', isContentEditable: true });

@@ -17,7 +17,7 @@ export function scrambleMoveMs(n: number): number {
   return Math.max(60, Math.min(140, Math.round(2400 / Math.max(1, n))));
 }
 
-export type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'solved';
+export type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'solved' | 'lesson';
 
 /** Ganchos de uma aula (Demonstrar/Praticar/Decorar). */
 export interface LessonHooks {
@@ -135,7 +135,8 @@ export class Controller {
       this.emit();
       return;
     }
-    if (this.armed && this.startedAt === null) this.startedAt = this.now();
+    // girar o cubo inteiro (x/y/z) é só inspecionar: não liga o relógio
+    if (this.armed && this.startedAt === null && !'xyz'.includes(m.face)) this.startedAt = this.now();
     this.session.apply(m);
     this.view.enqueue(m);
     this.afterChange();
@@ -199,6 +200,7 @@ export class Controller {
     // a notação é absoluta: sem isto, depois de orbitar o "R" destacado gira uma face que o aluno vê de lado
     this.view.resetCamera?.();
     this.emit();
+    this.onEvent('lesson');
   }
 
   /** Troca os ganchos da aula atual (sem mexer no cubo). */
@@ -212,6 +214,7 @@ export class Controller {
     this.leaveLessonSilently();
     this.view.setState(this.session.state);
     this.emit();
+    this.onEvent('lesson');
   }
 
   /** Jogada do player da demonstração no cubo da aula (anima com `durationMs`; não entra no Desfazer). Fora de aula, ignorada. */

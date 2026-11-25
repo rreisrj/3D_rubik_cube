@@ -17,12 +17,12 @@ npm run build    # checagem de tipos e build estático em dist/
 
 - **Girar camadas arrastando as faces** do cubo, inclusive a **fatia do meio** (arrastar no meio de uma face). Arrastar o fundo gira a câmera. Fatias e giros do cubo inteiro também são animados.
 - **Planificação 2D**, sempre sincronizada com o cubo.
-- **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada depois de embaralhar e para ao resolver (o chip "Resolvido" aparece mesmo com o cubo girado ou com as fatias do meio mexidas). **Embaralhar é animado** (você vê as jogadas acontecerem, e pode jogar por cima), e **Desfazer também anima** a jogada desfeita, inclusive de fatias.
+- **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada depois de embaralhar e para ao resolver (o chip "Resolvido" aparece mesmo com o cubo girado inteiro: x/y/z, ou fatias e faces que equivalem a um giro). **Embaralhar é animado** (você vê as jogadas acontecerem, e pode jogar por cima), e **Desfazer também anima** a jogada desfeita, inclusive de fatias.
 - **Painel de passos**:
   - seletor de método por dificuldade (Médio e Difícil aparecem como "em breve");
   - os 7 passos do Fácil, com objetivo e dica;
   - marca manual de "feito", guardada no navegador; o primeiro passo não feito aparece como "próximo";
-  - botão **Verificar passo**, que confere o cubo mostrado agora (vale com o cubo girado);
+  - botão **Verificar passo**, que confere o seu cubo, mesmo durante uma aula (vale com o cubo girado);
   - botão **Ver exemplo** em cada passo: mostra a solução do passo num cubo de demonstração e volta sozinho ao seu cubo. Se uma aula estiver aberta, ela é encerrada.
 - Para cada algoritmo:
   - **Demonstrar**: monta o estado inicial do passo e executa o algoritmo em câmera lenta, destacando o movimento atual. Tem Pausar/Continuar, Parar e Repetir. A velocidade escolhida no HUD não muda.
@@ -53,7 +53,7 @@ Ex.: `Shift+M` faz M'. No toque, arraste a fatia na tela.
 
 ## Som
 
-Sons sintetizados no próprio navegador (Web Audio, sem arquivos de áudio): jogada, fatia, desfazer, acerto e erro do Praticar, fim do algoritmo, marcar passo e cubo resolvido. O áudio só começa depois do primeiro clique ou toque na página (regra dos navegadores).
+Sons sintetizados no próprio navegador (Web Audio, sem arquivos de áudio): jogada, fatia, desfazer, acerto e erro (no Praticar e no Decorar), fim do algoritmo, marcar passo, cubo resolvido e os sons próprios do **Verificar passo** (certo e errado). O áudio só começa depois do primeiro clique ou toque na página (regra dos navegadores).
 
 O botão **Som**, sempre visível na barra, liga e silencia; a escolha fica no `localStorage` (`rubik-simulador:audio:v1`) e vale depois de recarregar.
 
@@ -104,7 +104,9 @@ Se um passo precisar de um verificador novo, adicione o predicado em `src/cube/p
 - `src/practice/`:
   - Praticar: conferidor e ligação ao Controller;
   - Demonstrar: player;
-  - Decorar: caixas e fluxo do cartão.
+  - Decorar: caixas e fluxo do cartão;
+  - Ver exemplo: `exampleRunner.ts` toca a solução do passo (dados em `src/methods/exemplo.ts`).
+- `src/audio/`: som sintetizado (Web Audio) e botão de mudo.
 - `src/ui/`: HUD, painel lateral e progresso dos passos.
 
 ## Limitações conhecidas (v1.1)

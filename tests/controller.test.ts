@@ -253,6 +253,19 @@ describe('Controller animated scramble', () => {
     expect(c.elapsedMs()).toBe(700);
   });
 
+  it('whole-cube rotations after a scramble do not start the timer, but count as moves', () => {
+    const { c } = mk();
+    c.scramble(20);
+    t = 5000;
+    c.userMove(A('x')[0]);
+    c.userMove(A('y')[0]);
+    t = 6000;
+    expect(c.timerStarted).toBe(false);
+    expect(c.moveCount).toBe(2);
+    c.userMove(A('R')[0]);
+    expect(c.timerStarted).toBe(true);
+  });
+
   it('loadScrambled stays instant', () => {
     const { view, c } = mk();
     c.loadScrambled(A('R U F'));
