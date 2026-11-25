@@ -159,4 +159,25 @@ describe('PracticeSession.position', () => {
     for (const m of parseAlgorithm("R' R U2 R'")) s.feed(m);
     expect(s.position).toBeNull();
   });
+
+  describe('símbolos de fatia', () => {
+    it("Praticar aceita M' U M U2 na ordem e conclui", () => {
+      const s = session("M' U M U2");
+      expect(s.expected).toEqual(mv("M'"));
+      expect(s.feed(mv("M'"))).toBe('ok');
+      expect(s.feed(mv('U'))).toBe('ok');
+      expect(s.feed(mv('M'))).toBe('ok');
+      expect(s.feed(mv('U'))).toBe('ok');
+      expect(s.feed(mv('U'))).toBe('done');
+      expect(s.errors).toBe(0);
+    });
+    it('demoSteps devolve os movimentos com M', () => {
+      expect(demoSteps(mk("M' U M U2"))).toEqual([
+        { face: 'M', turns: 3 },
+        { face: 'U', turns: 1 },
+        { face: 'M', turns: 1 },
+        { face: 'U', turns: 2 },
+      ]);
+    });
+  });
 });

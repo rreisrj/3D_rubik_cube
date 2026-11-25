@@ -28,4 +28,18 @@ describe('notation', () => {
   it('string vazia dá lista vazia', () => {
     expect(parseAlgorithm('')).toEqual([]);
   });
+
+  it('aceita fatias e giros do cubo inteiro', () => {
+    const m = parseAlgorithm("M E S x y z M' E2 x'");
+    expect(m).toHaveLength(9);
+    expect(m.map((x) => x.face)).toEqual(['M', 'E', 'S', 'x', 'y', 'z', 'M', 'E', 'x']);
+    expect(m.map((x) => x.turns)).toEqual([1, 1, 1, 1, 1, 1, 3, 2, 3]);
+    expect(formatAlgorithm(m)).toBe("M E S x y z M' E2 x'");
+  });
+  it('inverte fatias e giros', () => {
+    expect(formatAlgorithm(invertAlgorithm(parseAlgorithm("M U2 x'")))).toBe("x U2 M'");
+  });
+  it.each(['m', 'X', 'M3'])('rejeita %s', (t) => {
+    expect(() => parseAlgorithm(t)).toThrow('Movimento inválido');
+  });
 });

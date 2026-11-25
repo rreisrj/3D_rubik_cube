@@ -1,10 +1,12 @@
 export type Face = 'U' | 'D' | 'L' | 'R' | 'F' | 'B';
+/** Face, fatia central (M, E, S) ou giro do cubo inteiro (x, y, z). */
+export type MoveName = Face | 'M' | 'E' | 'S' | 'x' | 'y' | 'z';
 export interface Move {
-  face: Face;
+  face: MoveName; // nome do movimento (o campo segue chamado `face` por compatibilidade)
   turns: 1 | 2 | 3; // 3 = anti-horário (')
 }
 
-const TOKEN = /^([UDLRFB])(2|')?$/;
+const TOKEN = /^([UDLRFBMESxyz])(2|')?$/;
 
 export function parseAlgorithm(text: string): Move[] {
   const trimmed = text.trim();
@@ -13,7 +15,7 @@ export function parseAlgorithm(text: string): Move[] {
     const m = TOKEN.exec(tok);
     if (!m) throw new Error(`Movimento inválido: "${tok}"`);
     const turns = m[2] === "'" ? 3 : m[2] === '2' ? 2 : 1;
-    return { face: m[1] as Face, turns };
+    return { face: m[1] as MoveName, turns };
   });
 }
 

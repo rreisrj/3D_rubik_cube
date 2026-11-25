@@ -1,4 +1,4 @@
-import type { Face, Move } from './notation';
+import type { Face, Move, MoveName } from './notation';
 
 export type Vec3 = [number, number, number];
 export interface Cubie {
@@ -12,17 +12,28 @@ export interface CubeState {
 
 // Convenção: R=+x, U=+y, F=+z; giro horário visto de fora da face.
 // sign = sentido do ângulo (±90°) em torno do eixo positivo.
-const LAYERS: Record<Face, { axis: 0 | 1 | 2; index: -1 | 1; sign: 1 | -1 }> = {
-  R: { axis: 0, index: 1, sign: -1 },
-  L: { axis: 0, index: -1, sign: 1 },
-  U: { axis: 1, index: 1, sign: -1 },
-  D: { axis: 1, index: -1, sign: 1 },
-  F: { axis: 2, index: 1, sign: -1 },
-  B: { axis: 2, index: -1, sign: 1 },
+type Layer = { axis: 0 | 1 | 2; indices: (-1 | 0 | 1)[]; sign: 1 | -1 };
+const ALL: (-1 | 0 | 1)[] = [-1, 0, 1];
+const LAYERS: Record<MoveName, Layer> = {
+  R: { axis: 0, indices: [1], sign: -1 },
+  L: { axis: 0, indices: [-1], sign: 1 },
+  U: { axis: 1, indices: [1], sign: -1 },
+  D: { axis: 1, indices: [-1], sign: 1 },
+  F: { axis: 2, indices: [1], sign: -1 },
+  B: { axis: 2, indices: [-1], sign: 1 },
+  // fatias centrais: M gira como L, E como D, S como F
+  M: { axis: 0, indices: [0], sign: 1 },
+  E: { axis: 1, indices: [0], sign: 1 },
+  S: { axis: 2, indices: [0], sign: -1 },
+  // giros do cubo inteiro: x como R, y como U, z como F
+  x: { axis: 0, indices: ALL, sign: -1 },
+  y: { axis: 1, indices: ALL, sign: -1 },
+  z: { axis: 2, indices: ALL, sign: -1 },
 };
 
-export function layerOf(face: Face): { axis: 0 | 1 | 2; index: -1 | 1; sign: 1 | -1 } {
-  return { ...LAYERS[face] };
+export function layerOf(name: MoveName): Layer {
+  const l = LAYERS[name];
+  return { ...l, indices: [...l.indices] };
 }
 
 const identity = (): number[][] => [
@@ -67,12 +78,12 @@ export function createSolved(): CubeState {
   return { cubies };
 }
 
-function quarter(s: CubeState, face: Face): CubeState {
-  const { axis, index, sign } = LAYERS[face];
+function quarter(s: CubeState, face: MoveName): CubeState {
+  const { axis, indices, sign } = LAYERS[face];
   const m = rotationMatrix(axis, sign);
   return {
     cubies: s.cubies.map((c) =>
-      c.pos[axis] === index
+      (indices as number[]).includes(c.pos[axis])
         ? { home: c.home, pos: mulVec(m, c.pos), rot: mulMat(m, c.rot) }
         : { home: c.home, pos: [...c.pos] as Vec3, rot: c.rot.map((r) => [...r]) },
     ),

@@ -84,7 +84,7 @@ describe('moveFromDrag: todas as faces e direções (oráculo = applyMove)', () 
               const along = disp[0] * d[0] + disp[1] * d[1] + disp[2] * d[2];
               expect(along, `${face} ${pos} ${d} -> ${fmt(mv)}`).toBeGreaterThan(0);
               // a camada girada contém a peça tocada e é perpendicular ao arrasto
-              const lay = mv!.face;
+              const lay = mv!.face as Face;
               expect(NORMAL[lay].map((v, i) => v * pos[i]).reduce((a, b) => a + b)).toBe(1);
             }
         }

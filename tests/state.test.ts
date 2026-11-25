@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseAlgorithm, type Face } from '../src/cube/notation';
+import { parseAlgorithm, invertAlgorithm, type Face } from '../src/cube/notation';
 import {
   createSolved,
   applyMove,
@@ -87,12 +87,12 @@ describe('state', () => {
   });
 
   it('layerOf maps faces to axis/index/sign', () => {
-    expect(layerOf('R')).toEqual({ axis: 0, index: 1, sign: -1 });
-    expect(layerOf('L')).toEqual({ axis: 0, index: -1, sign: 1 });
-    expect(layerOf('U')).toEqual({ axis: 1, index: 1, sign: -1 });
-    expect(layerOf('D')).toEqual({ axis: 1, index: -1, sign: 1 });
-    expect(layerOf('F')).toEqual({ axis: 2, index: 1, sign: -1 });
-    expect(layerOf('B')).toEqual({ axis: 2, index: -1, sign: 1 });
+    expect(layerOf('R')).toEqual({ axis: 0, indices: [1], sign: -1 });
+    expect(layerOf('L')).toEqual({ axis: 0, indices: [-1], sign: 1 });
+    expect(layerOf('U')).toEqual({ axis: 1, indices: [1], sign: -1 });
+    expect(layerOf('D')).toEqual({ axis: 1, indices: [-1], sign: 1 });
+    expect(layerOf('F')).toEqual({ axis: 2, indices: [1], sign: -1 });
+    expect(layerOf('B')).toEqual({ axis: 2, indices: [-1], sign: 1 });
   });
 
   it('each face turn moves a known piece in the expected direction', () => {
@@ -114,5 +114,57 @@ describe('state', () => {
     const a = createSolved();
     expect(statesEqual(a, { cubies: a.cubies.slice(0, 25) })).toBe(false);
     expect(statesEqual({ cubies: a.cubies.slice(0, 25) }, a)).toBe(false);
+  });
+
+  describe('fatias e giros do cubo inteiro', () => {
+    const ALL = ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S', 'x', 'y', 'z'];
+    const at = (s: ReturnType<typeof createSolved>, home: number[]) =>
+      s.cubies.find((c) => c.home.every((v, i) => v === home[i]))!.pos;
+
+    it('layerOf de fatias e giros', () => {
+      expect(layerOf('M')).toEqual({ axis: 0, indices: [0], sign: 1 });
+      expect(layerOf('E')).toEqual({ axis: 1, indices: [0], sign: 1 });
+      expect(layerOf('S')).toEqual({ axis: 2, indices: [0], sign: -1 });
+      expect(layerOf('x')).toEqual({ axis: 0, indices: [-1, 0, 1], sign: -1 });
+      expect(layerOf('y')).toEqual({ axis: 1, indices: [-1, 0, 1], sign: -1 });
+      expect(layerOf('z')).toEqual({ axis: 2, indices: [-1, 0, 1], sign: -1 });
+    });
+    it('M gira como L, E como D, S como F', () => {
+      expect(at(applyAlgorithm(createSolved(), alg('M')), [0, 1, 1])).toEqual([0, -1, 1]);
+      expect(at(applyAlgorithm(createSolved(), alg('E')), [1, 0, 1])).toEqual([1, 0, -1]);
+      expect(at(applyAlgorithm(createSolved(), alg('S')), [1, 1, 0])).toEqual([1, -1, 0]);
+    });
+    it("x = R M' L', y = U E' D', z = F S B'", () => {
+      const eq = (a: string, b: string) =>
+        expect(statesEqual(applyAlgorithm(createSolved(), alg(a)), applyAlgorithm(createSolved(), alg(b)))).toBe(true);
+      eq('x', "R M' L'");
+      eq('y', "U E' D'");
+      eq('z', "F S B'");
+    });
+    it.each(ALL)('%s quatro vezes, X2 X2 e X X\' voltam ao resolvido', (n) => {
+      expect(isSolved(applyAlgorithm(createSolved(), alg(`${n} ${n} ${n} ${n}`)))).toBe(true);
+      expect(isSolved(applyAlgorithm(createSolved(), alg(`${n}2 ${n}2`)))).toBe(true);
+      expect(isSolved(applyAlgorithm(createSolved(), alg(`${n} ${n}'`)))).toBe(true);
+    });
+    it('passeio aleatório de 30 movimentos e a inversa voltam ao resolvido', () => {
+      let seed = 12345;
+      const rng = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+      const names = [...ALL];
+      const moves = Array.from({ length: 30 }, () => ({
+        face: names[Math.floor(rng() * names.length)],
+        turns: (1 + Math.floor(rng() * 3)) as 1 | 2 | 3,
+      })) as ReturnType<typeof alg>;
+      const there = applyAlgorithm(createSolved(), moves);
+      expect(isSolved(applyAlgorithm(there, invertAlgorithm(moves)))).toBe(true);
+    });
+    it('só o plano certo muda', () => {
+      const m = applyAlgorithm(createSolved(), alg('M'));
+      expect(m.cubies.filter((c) => c.pos[0] !== 0).every((c) => c.pos.every((v, i) => v === c.home[i]))).toBe(true);
+      expect(m.cubies.filter((c) => c.home[0] === 0 && c.home[1] !== 0 || c.home[0] === 0 && c.home[2] !== 0)
+        .every((c) => c.pos[0] === 0)).toBe(true);
+      const x = applyAlgorithm(createSolved(), alg('x'));
+      expect(x.cubies.filter((c) => c.pos.some((v, i) => v !== c.home[i]))).toHaveLength(24);
+      expect(x.cubies.every((c) => c.rot.some((r, i) => r.some((v, j) => v !== (i === j ? 1 : 0))))).toBe(true);
+    });
   });
 });

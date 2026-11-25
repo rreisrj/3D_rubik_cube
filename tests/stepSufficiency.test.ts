@@ -125,7 +125,7 @@ const FRAMES: Record<string, Partial<Record<Face, Face>>> = {
   yi: { F: 'L', L: 'B', B: 'R', R: 'F' },
 };
 const relabel = (moves: Move[], map: Partial<Record<Face, Face>>): Move[] =>
-  moves.map((m) => ({ ...m, face: map[m.face] ?? m.face }));
+  moves.map((m) => ({ ...m, face: map[m.face as Face] ?? m.face }));
 const framed = (notation: string, frames = Object.keys(FRAMES)): Macro[] =>
   frames.map((f) => macro(relabel(parseAlgorithm(notation), FRAMES[f]), `${f}:${notation}`));
 
