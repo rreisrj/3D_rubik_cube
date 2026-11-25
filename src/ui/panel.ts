@@ -6,7 +6,8 @@ import type { AlgorithmDef, Level, MethodDef, StepDef } from '../methods/types';
 import { stageOf, type Stage } from '../practice/decorar';
 import { DecorarFlow, type DecorarLike } from '../practice/decorarFlow';
 import { demoSteps, notationCursor } from '../practice/demo';
-import { DemoPlayer } from '../practice/demoPlayer';
+import { DemoPlayer, type DemoStatus } from '../practice/demoPlayer';
+import { ExampleRunner } from '../practice/exampleRunner';
 import { PracticeSession } from '../practice/practice';
 import { bindPractice, type PracticeEvent } from '../practice/practiceBinding';
 import { button, el } from './dom';
@@ -17,8 +18,8 @@ export const DEMO_MOVE_MS = 750;
 
 export interface PanelDeps {
   controller: Controller;
-  /** Fim de cada animação da vista (a CubeView real tem esse campo). */
-  view: { onMoveDone: (m: Move) => void };
+  /** Fim de cada animação da vista (a CubeView real tem os dois). */
+  view: { onMoveDone: (m: Move) => void; addMoveListener(fn: (m: Move) => void): () => void };
   decorar: DecorarLike;
   methods: MethodDef[];
   progress?: StepProgress;
@@ -36,26 +37,41 @@ const STAGE_LABEL: Record<Stage, string> = { notacao: 'Notação', nome: 'Nome',
 const setupState = (alg: AlgorithmDef): CubeState => applyAlgorithm(createSolved(), parseAlgorithm(alg.setup));
 const moveText = (m: Move): string => formatAlgorithm([m]);
 
-/** Notação com o token `active` destacado (e os anteriores como feitos), mais a repetição atual. */
-function renderNotation(box: HTMLElement, alg: AlgorithmDef, index: number | null): void {
-  const tokens = alg.notacao.trim().split(/\s+/);
-  const cur = index === null ? null : notationCursor(alg, index);
+/**
+ * Linha de notação com o token `current` destacado e os anteriores como feitos
+ * (`current` null = tudo feito; -1 = nada destacado).
+ */
+function renderTokens(box: HTMLElement, text: string, current: number | null): void {
+  const tokens = text.trim().split(/\s+/);
   box.replaceChildren();
-  const line = el('div', 'notation');
-  line.setAttribute('aria-label', `Notação: ${alg.notacao}`);
+  const line = el('div', tokens.length > 12 ? 'notation long' : 'notation');
+  line.setAttribute('aria-label', `Notação: ${text}`);
   tokens.forEach((t, i) => {
     const s = el('span', 'tok', t);
-    if (cur && i < cur.token) s.classList.add('done');
-    if (cur && i === cur.token) {
+    if (current === null || (current >= 0 && i < current)) s.classList.add('done');
+    if (current !== null && i === current) {
       s.classList.add('current');
       s.setAttribute('aria-current', 'step');
     }
-    if (index === null) s.classList.add('done');
     line.appendChild(s);
   });
   box.appendChild(line);
+}
+
+/** Notação do algoritmo com o movimento `index` (da sequência com repetições) destacado, mais a repetição atual. */
+function renderNotation(box: HTMLElement, alg: AlgorithmDef, index: number | null): void {
+  const cur = index === null ? null : notationCursor(alg, index);
+  renderTokens(box, alg.notacao, index === null ? null : cur ? cur.token : -1);
   const reps = alg.repeticoes ?? 1;
   if (reps > 1) box.appendChild(el('div', 'reps', cur ? `Repetição ${cur.rep} de ${reps}` : `${reps} repetições`));
+}
+
+/** Texto de status de uma reprodução (Demonstrar e Ver exemplo). */
+function playbackStatus(st: DemoStatus, cur: number, moves: Move[], doneText: string, stoppedText: string): string {
+  if (st === 'done') return doneText;
+  if (st === 'stopped') return stoppedText;
+  if (st === 'paused') return 'Pausado.';
+  return `Movimento ${cur + 1} de ${moves.length}: ${moveText(moves[cur])}`;
 }
 
 export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
@@ -67,6 +83,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   const signal = abort.signal;
   const on = <K extends keyof HTMLElementEventMap>(t: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
     t.addEventListener(type, fn, { signal });
+
+  const examples = new ExampleRunner(ctl, { onMoveDone: (fn) => view.addMoveListener(fn), durationMs: DEMO_MOVE_MS });
 
   const algIndex = new Map<string, { alg: AlgorithmDef; step: StepDef }>();
   for (const m of deps.methods) for (const s of m.passos) for (const a of s.algoritmos) algIndex.set(a.id, { alg: a, step: s });
@@ -154,7 +172,14 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
         msg.className = 'verify-msg ' + (ok ? 'yes' : 'no');
       }, signal);
       vb.setAttribute('aria-label', `Verificar passo ${i + 1}: ${step.titulo}`);
-      actions.append(lab, vb, msg);
+      const exKey = `example:${step.id}`;
+      const xb = button('Ver exemplo', 'small', () => {
+        origin = exKey;
+        startExample(step);
+      }, signal);
+      xb.dataset.origin = exKey;
+      xb.setAttribute('aria-label', `Ver exemplo: ${step.titulo}`);
+      actions.append(lab, vb, xb, msg);
       li.appendChild(actions);
 
       if (step.algoritmos.length === 0) li.appendChild(el('p', 'muted', 'Sem algoritmo: resolva com intuição seguindo a dica.'));
@@ -216,7 +241,8 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   type Activity =
     | { kind: 'demo'; alg: AlgorithmDef; player: DemoPlayer }
     | { kind: 'practice'; alg: AlgorithmDef; practice: PracticeSession }
-    | { kind: 'decorar'; alg: AlgorithmDef; step: StepDef; practice: PracticeSession };
+    | { kind: 'decorar'; alg: AlgorithmDef; step: StepDef; practice: PracticeSession }
+    | { kind: 'example'; step: StepDef };
   let activity: Activity | null = null;
   let update: () => void = () => {};
   /** Botão (por `data-origin`) que abriu a aula: recebe o foco ao "Voltar ao meu cubo". */
@@ -230,11 +256,11 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   };
 
   /** Cabeçalho comum e área de notação/feedback. */
-  const frame = (label: string, alg: AlgorithmDef) => {
+  const frame = (label: string, title: string) => {
     activityCard.hidden = false;
     activityCard.replaceChildren();
     activityCard.appendChild(el('div', 'act-kind', label));
-    activityCard.appendChild(el('h2', 'act-title', alg.nome));
+    activityCard.appendChild(el('h2', 'act-title', title));
     // a câmera volta à vista padrão ao abrir a aula; a notação é sempre nesta orientação
     activityCard.appendChild(el('p', 'act-orient', 'Verde na frente, amarelo em cima'));
     const notation = el('div', 'act-notation');
@@ -258,11 +284,12 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     }, signal);
 
   const startDemo = (alg: AlgorithmDef) => {
+    examples.stop(); // trocar de aula: o exemplo sai pelo caminho normal
     ctl.enterLesson(setupState(alg), { onExit: onLessonExit });
     ctl.inputLocked = true;
     const player = new DemoPlayer(demoSteps(alg), (m) => ctl.lessonMove(m, DEMO_MOVE_MS));
     activity = { kind: 'demo', alg, player };
-    const f = frame('Demonstração', alg);
+    const f = frame('Demonstração', alg.nome);
     const pause = button('Pausar', 'small', () => {
       if (player.status === 'playing') player.pause();
       else player.play();
@@ -283,16 +310,57 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       pause.disabled = st === 'done' || st === 'stopped';
       stop.disabled = st === 'done' || st === 'stopped';
       if (st === 'done' || st === 'stopped') ctl.inputLocked = false;
-      f.status.textContent =
-        st === 'done'
-          ? 'Demonstração concluída. Use Repetir para ver de novo.'
-          : st === 'stopped'
-            ? 'Demonstração parada.'
-            : st === 'paused'
-              ? 'Pausado.'
-              : `Movimento ${cur + 1} de ${player.moves.length}: ${moveText(player.moves[cur])}`;
+      f.status.textContent = playbackStatus(
+        st,
+        cur,
+        player.moves,
+        'Demonstração concluída. Use Repetir para ver de novo.',
+        'Demonstração parada.',
+      );
     };
     player.play();
+    update();
+    reveal(pause);
+  };
+
+  /**
+   * "Ver exemplo": toca a solução do passo num cubo de demonstração e volta sozinho ao cubo do usuário
+   * (intocado). Encerra antes a aula em curso (com o onExit dela). Não marca o passo como feito.
+   */
+  const startExample = (step: StepDef) => {
+    const back = origin;
+    examples.start(step, {
+      onExit: () => {
+        // terminou sozinho ou pelo botão: o foco que estava no cartão volta ao "Ver exemplo"
+        const hadFocus = activityCard.contains(document.activeElement);
+        onLessonExit();
+        if (origin === back) origin = null;
+        if (hadFocus && back) panel.querySelector<HTMLButtonElement>(`button[data-origin="${back}"]`)?.focus();
+      },
+      onProgress: () => update(),
+    });
+    const player = examples.player;
+    if (!player) return;
+    activity = { kind: 'example', step };
+    const solucao = formatAlgorithm(player.moves);
+    const f = frame('Exemplo', `Exemplo: ${step.titulo}`);
+    const pause = button('Pausar', 'small', () => {
+      if (player.status === 'playing') examples.pause();
+      else examples.resume();
+    }, signal);
+    const exit = exitButton();
+    f.buttons.append(pause, exit);
+    update = () => {
+      const st = player.status;
+      const cur = player.current;
+      renderTokens(f.notation, solucao, st === 'done' ? null : cur);
+      pause.textContent = st === 'playing' ? 'Pausar' : 'Continuar';
+      const off = st === 'done' || st === 'stopped';
+      // desabilitar o botão focado jogaria o foco no body; passa ao "Voltar" para devolvê-lo ao sair
+      if (off && document.activeElement === pause) exit.focus({ preventScroll: true });
+      pause.disabled = off;
+      f.status.textContent = playbackStatus(st, cur, player.moves, 'Exemplo concluído. Voltando ao seu cubo…', 'Exemplo parado.');
+    };
     update();
     reveal(pause);
   };
@@ -310,6 +378,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
   };
 
   const startPractice = (alg: AlgorithmDef) => {
+    examples.stop();
     const start = setupState(alg);
     const practice = new PracticeSession(alg, start);
     let last: PracticeEvent | null = null;
@@ -321,7 +390,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       }),
       onExit: onLessonExit,
     });
-    const f = frame('Praticar', alg);
+    const f = frame('Praticar', alg.nome);
     const errors = el('p', 'act-errors');
     f.status.before(errors);
     const restart = button('Reiniciar', 'small', () => startPractice(alg), signal);
@@ -342,6 +411,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     const info = algIndex.get(card.id);
     if (!info) return;
     const { alg, step } = info;
+    examples.stop();
     const start = setupState(alg);
     const practice = new PracticeSession(alg, start);
     let last: PracticeEvent | null = null;
@@ -357,7 +427,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       }),
       onExit: onLessonExit,
     });
-    const f = frame(`Decorar · ${STAGE_LABEL[card.stage]} (caixa ${card.box})`, alg);
+    const f = frame(`Decorar · ${STAGE_LABEL[card.stage]} (caixa ${card.box})`, alg.nome);
     const hint = el('p', 'act-hint');
     if (card.stage === 'nome') hint.textContent = `Objetivo: ${step.objetivo}`;
     f.notation.before(hint);
@@ -422,6 +492,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
     abort.abort();
     unsubscribe();
     view.onMoveDone = prevMoveDone;
+    examples.dispose();
     if (activity) ctl.exitLesson();
     panel.remove();
   };

@@ -17,6 +17,8 @@ export const FACIL: MethodDef = {
         'Segure o cubo com o branco embaixo e o verde na frente. Leve cada aresta branca para baixo e gire a camada de baixo até a cor lateral da aresta ficar sob o centro igual. Não há algoritmo: resolva com intuição.',
       verificador: 'firstCrossSolved',
       algoritmos: [],
+      // achado por uma busca curta: o U da bagunça não mexe na cruz, então 3 jogadas bastam
+      exemplo: { preparo: "R U F' L", solucao: "L' F R'" },
     },
     {
       id: 'cantos-brancos',
@@ -135,6 +137,12 @@ export const FACIL: MethodDef = {
           preserva: ['lastCornersPositioned', 'lastCrossAligned', 'secondLayerSolved'],
         },
       ],
+      // o setup do algoritmo deixa a camada de baixo bagunçada (estado do meio do algoritmo, não o antes do passo):
+      // aqui dois cantos virados, um resolvido com 2 repetições e o outro com 4, girando só a camada de cima entre eles
+      exemplo: {
+        preparo: "U D' R' D R D' R' D R D' R' D R D' R' D R U' D' R' D R D' R' D R",
+        solucao: "R' D' R D R' D' R D U R' D' R D R' D' R D R' D' R D R' D' R D U'",
+      },
     },
   ],
 };

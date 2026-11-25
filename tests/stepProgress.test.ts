@@ -87,4 +87,38 @@ describe('verifyStep ("Verificar passo")', () => {
     c.exitLesson();
     expect(verifyStep(c, 'solvedState').text).toBe('Sim, este passo está pronto');
   });
+
+  it('o cubo do usuário resolvido mas girado (x, y via jogadas) conta como pronto; com M não', () => {
+    for (const rot of ['x', 'y', "x y'", 'z2']) {
+      const c = new Controller(fakeView, () => 0);
+      for (const m of parseAlgorithm(rot)) c.userMove(m);
+      for (const s of FACIL.passos) expect(verifyStep(c, s.verificador).ok, `${rot} ${s.id}`).toBe(true);
+    }
+    const c = new Controller(fakeView, () => 0);
+    c.userMove(parseAlgorithm('M')[0]);
+    expect(verifyStep(c, 'solvedState').ok).toBe(false);
+    expect(verifyStep(c, 'firstCrossSolved').ok).toBe(false);
+  });
+});
+
+describe('Controller: resolver num referencial girado', () => {
+  it('embaralhado, gira com x e resolve com as jogadas no referencial novo: resolvido, timer para, solved uma vez', () => {
+    let t = 0;
+    const c = new Controller({ enqueue() {}, setState() {}, setSpeed() {} }, () => t);
+    const events: string[] = [];
+    c.onEvent = (e) => events.push(e);
+    c.loadScrambled(parseAlgorithm("R U F'"));
+    t = 100;
+    c.userMove(parseAlgorithm('x')[0]); // 1ª jogada: inicia o cronômetro
+    expect(c.timerRunning).toBe(true);
+    // depois de x, a face de frente original está em cima: F vira U, U vira B, R continua R
+    t = 400;
+    for (const m of parseAlgorithm("U B' R'")) c.userMove(m);
+    expect(c.isSolved).toBe(true);
+    expect(c.timerRunning).toBe(false);
+    expect(c.elapsedMs()).toBe(300);
+    expect(events.filter((e) => e === 'solved')).toHaveLength(1);
+    t = 900;
+    expect(c.elapsedMs()).toBe(300);
+  });
 });

@@ -23,6 +23,12 @@ export interface StepDef {
   dica: string;
   verificador: PredicateId;
   algoritmos: AlgorithmDef[];
+  /**
+   * Exemplo do "Ver exemplo" escrito à mão (notação). Sem ele, o exemplo vem do primeiro algoritmo
+   * (`setup` e a notação com as repetições). Fixado por teste: `preparo` deixa os passos anteriores
+   * prontos e este não; `solucao` o resolve.
+   */
+  exemplo?: { preparo: string; solucao: string };
 }
 
 export interface MethodDef {

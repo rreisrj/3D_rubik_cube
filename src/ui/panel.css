@@ -63,6 +63,7 @@
 .act-hint { margin: 0 0 8px; color: var(--muted); }
 .act-orient { margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
 .notation { display: flex; flex-wrap: wrap; gap: 6px; font-size: 20px; }
+.notation.long { gap: 4px; font-size: 16px; } /* exemplos longos (ex.: Orientar os cantos) */
 .tok { padding: 2px 6px; border-radius: 8px; }
 .tok.done { opacity: 0.4; }
 .tok.current { background: var(--accent); color: #fff; opacity: 1; }
