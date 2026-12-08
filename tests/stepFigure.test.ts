@@ -230,6 +230,34 @@ describe('renderStepFigure', () => {
     }
   });
 
+  it('perspectiva leve: em cada face, a borda de trás é mais curta que a da frente', () => {
+    for (const id of ['firstCrossSolved', 'solvedState'] as const) {
+      for (const shade of render(id).byClass('fig-shade')) {
+        const pts = shade.getAttribute('d')!.match(/-?[\d.]+,-?[\d.]+/g)!.map((q) => q.split(',').map(Number));
+        // o canto mais próximo de quem olha cai no meio da figura
+        const i = pts.findIndex(([x, y]) => Math.hypot(x, y) < 0.001);
+        expect(i).toBeGreaterThanOrEqual(0);
+        const [near, a, far, b] = [0, 1, 2, 3].map((k) => pts[(i + k) % 4]);
+        const len = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+        for (const [front, back] of [[len(near, a), len(b, far)], [len(near, b), len(a, far)]]) {
+          expect(back / front).toBeLessThan(0.94); // convergência
+          expect(back / front).toBeGreaterThan(0.75); // sem distorcer os adesivos de trás
+        }
+      }
+      // o adesivo junto do canto da frente é bem maior que o do canto oposto da mesma face
+      const svg = render(id);
+      const area = (face: Face, cell: string) => {
+        const p = polygons(svg).find((e) => e.getAttribute('data-face') === face && e.getAttribute('data-cell') === cell)!;
+        const q = p.getAttribute('points')!.split(' ').map((v) => v.split(',').map(Number));
+        return Math.abs(q.reduce((sum, [x, y], i) => sum + x * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * y, 0)) / 2;
+      };
+      const y = id === 'solvedState' ? 1 : -1; // camada da face U ou D
+      expect(area('F', `1,${y},1`) / area('F', `-1,${-y},1`)).toBeGreaterThan(1.4);
+      expect(area('R', `1,${y},1`) / area('R', `1,${-y},-1`)).toBeGreaterThan(1.4);
+      expect(area(y === 1 ? 'U' : 'D', `1,${y},1`) / area(y === 1 ? 'U' : 'D', `-1,${y},-1`)).toBeGreaterThan(1.4);
+    }
+  });
+
   it('desenha um símbolo em cada adesivo marcado e só neles', () => {
     for (const id of IDS) {
       expect(render(id).byClass('fig-mark')).toHaveLength(id === 'lastCornersPositioned' ? 8 : 0);

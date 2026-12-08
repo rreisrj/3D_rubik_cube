@@ -1,5 +1,5 @@
 /**
- * Figura "como deve ficar" de cada passo: cubinho em perspectiva (isométrica) em SVG, gerado a partir
+ * Figura "como deve ficar" de cada passo: cubinho em perspectiva (SVG), gerado a partir
  * do modelo (estado resolvido + quais peças cada verificador exige). O resto fica cinza.
  * Orientação fixa do app: verde na frente (à esquerda na figura), vermelho à direita.
  */
@@ -73,8 +73,10 @@ export function figureFor(verificador: PredicateId): { view: FigureView; sticker
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** Serve às duas vistas: o cubo (faces em ±1,5) mais o contorno ocupa ±2,35 na horizontal e ±2,68 na vertical. */
-const VIEW_BOX = '-2.4 -2.72 4.8 5.44';
+/** Serve às duas vistas: o cubo (faces em ±1,5) em perspectiva, mais o contorno, ocupa ±2,65 por ±3,03. */
+const VIEW_BOX = '-2.7 -3.06 5.4 6.12';
+/** Distância da câmera ao centro do cubo: um pouco menor que a da vista 3D do app (8,2), para a perspectiva aparecer no desenho pequeno. */
+const CAMERA = 7;
 const GRAY = '#626b82';
 const MARK = '#b4bdd3';
 const LINE = '#0a0f1e';
@@ -84,11 +86,17 @@ const RIM = '#9aa3bd';
 /** Sombra (preto translúcido) por face, para dar volume; a de cima/baixo fica sem sombra. */
 const SHADE: Partial<Record<Face, number>> = { F: 0.08, R: 0.22, U: 0, D: 0 };
 
-/** Projeção isométrica para a tela (y para baixo). */
+/**
+ * Projeção de câmera (pinhole) para a tela (y para baixo), olhando o centro do cubo pela frente-direita,
+ * por baixo ou por cima. O que está mais perto sai maior.
+ */
 function project(view: FigureView, [x, y, z]: Vec3): string {
-  const sx = (x - z) * Math.SQRT1_2;
-  const up = (view === 'below' ? x + 2 * y + z : -x + 2 * y - z) / Math.sqrt(6);
-  return `${sx.toFixed(3)},${(-up).toFixed(3)}`;
+  const s = view === 'below' ? -1 : 1; // câmera abaixo ou acima
+  const right = (x - z) * Math.SQRT1_2;
+  const up = (-s * x + 2 * y - s * z) / Math.sqrt(6);
+  const depth = (x + s * y + z) / Math.sqrt(3); // positivo = na direção da câmera
+  const k = CAMERA / (CAMERA - depth);
+  return `${(right * k).toFixed(3)},${(-up * k).toFixed(3)}`;
 }
 
 const paint = (fill: FigureSticker['fill']): string =>
@@ -165,10 +173,10 @@ export function renderStepFigure(verificador: PredicateId): SVGSVGElement {
     // adesivo menor que a casa, com o traço da própria cor e junção redonda: cantos arredondados
     svg.appendChild(
       svgEl('polygon', {
-        points: quad(view, face, c, 0.37).join(' '),
+        points: quad(view, face, c, 0.38).join(' '),
         fill: paint(fill),
         stroke: paint(fill),
-        'stroke-width': '0.13',
+        'stroke-width': '0.06',
         'stroke-linejoin': 'round',
         'data-face': face,
         'data-cell': cell.join(','),
