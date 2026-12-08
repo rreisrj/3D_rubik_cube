@@ -190,6 +190,46 @@ describe('renderStepFigure', () => {
     expect(u.y).toBeLessThan(r.y);
   });
 
+  it('volume: cada face com um sombreado diferente, sem mudar a cor base dos adesivos', () => {
+    for (const id of IDS) {
+      const { view, stickers } = figureFor(id);
+      const svg = render(id);
+      const shades = svg.byClass('fig-shade');
+      expect(shades.map((e) => e.getAttribute('data-face'))).toEqual(['F', 'R', view === 'below' ? 'D' : 'U']);
+      const [f, r, cap] = shades.map((e) => Number(e.getAttribute('fill-opacity')));
+      expect(cap).toBe(0); // a face de cima/baixo fica sem sombra
+      expect(f).toBeGreaterThan(cap);
+      expect(r).toBeGreaterThan(f);
+      expect(r).toBeLessThanOrEqual(0.4); // as cores continuam reconhecíveis
+      // a sombra fica por cima de adesivos e marcas
+      const order = svg.all();
+      const lastMarkOrSticker = Math.max(...order.map((e, i) => (e.tagName === 'polygon' || e.classList.contains('fig-mark') ? i : -1)));
+      expect(order.indexOf(shades[0])).toBeGreaterThan(lastMarkOrSticker);
+      // cor base: a mesma para o mesmo preenchimento em qualquer face
+      const byFill = new Map<string, Set<string>>();
+      for (const sticker of stickers) {
+        const p = polygons(svg).find((e) => e.getAttribute('data-face') === sticker.face && e.getAttribute('data-cell') === sticker.cell.join(','))!;
+        const painted = p.getAttribute('fill')!;
+        if (sticker.fill !== 'gray' && sticker.fill !== 'mark') expect(painted).toBe(hex(sticker.fill));
+        byFill.set(sticker.fill, (byFill.get(sticker.fill) ?? new Set()).add(painted));
+      }
+      for (const set of byFill.values()) expect(set.size).toBe(1);
+    }
+  });
+
+  it('tem o corpo do cubo (contorno em hexágono) atrás dos adesivos e as três arestas da frente', () => {
+    for (const id of IDS) {
+      const svg = render(id);
+      const order = svg.all();
+      const body = svg.byClass('fig-body');
+      expect(body.length).toBeGreaterThan(0);
+      const hexagon = body[0].getAttribute('d')!;
+      expect(hexagon.match(/-?[\d.]+,-?[\d.]+/g)).toHaveLength(6);
+      expect(order.indexOf(body[body.length - 1])).toBeLessThan(order.findIndex((e) => e.tagName === 'polygon'));
+      expect(svg.byClass('fig-ridge')[0].getAttribute('d')!.match(/M/g)).toHaveLength(3);
+    }
+  });
+
   it('desenha um símbolo em cada adesivo marcado e só neles', () => {
     for (const id of IDS) {
       expect(render(id).byClass('fig-mark')).toHaveLength(id === 'lastCornersPositioned' ? 8 : 0);

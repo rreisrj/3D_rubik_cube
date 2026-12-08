@@ -73,11 +73,16 @@ export function figureFor(verificador: PredicateId): { view: FigureView; sticker
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** Serve às duas vistas: o cubo (faces em ±1,5) ocupa ±2,13 na horizontal e ±2,45 na vertical. */
-const VIEW_BOX = '-2.25 -2.55 4.5 5.1';
-const GRAY = '#4d556b';
+/** Serve às duas vistas: o cubo (faces em ±1,5) mais o contorno ocupa ±2,35 na horizontal e ±2,68 na vertical. */
+const VIEW_BOX = '-2.4 -2.72 4.8 5.44';
+const GRAY = '#626b82';
 const MARK = '#b4bdd3';
 const LINE = '#0a0f1e';
+/** Plástico do cubo (como o do cubo 3D) e a borda clara que o destaca do fundo escuro do painel. */
+const BODY = '#262a35';
+const RIM = '#9aa3bd';
+/** Sombra (preto translúcido) por face, para dar volume; a de cima/baixo fica sem sombra. */
+const SHADE: Partial<Record<Face, number>> = { F: 0.08, R: 0.22, U: 0, D: 0 };
 
 /** Projeção isométrica para a tela (y para baixo). */
 function project(view: FigureView, [x, y, z]: Vec3): string {
@@ -93,6 +98,29 @@ function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<strin
   const e = document.createElementNS(SVG_NS, tag);
   for (const [k, val] of Object.entries(attrs)) e.setAttribute(k, val);
   return e;
+}
+
+/** Os 4 cantos do quadrado de lado `2h` no plano da face, em volta de `c`, já na tela. */
+function quad(view: FigureView, face: Face, c: Vec3, h: number): string[] {
+  const { u, v } = BASIS[face];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(view, shift(c, u, a * h, v, b * h)));
+}
+
+/** Silhueta do cubo na tela (hexágono) e as três arestas que saem do canto mais próximo de quem olha. */
+function outline(view: FigureView): { hexagon: string; ridges: string } {
+  const near: Vec3 = [1.5, view === 'below' ? -1.5 : 1.5, 1.5];
+  // vizinhos do canto próximo e vizinhos do canto oposto (os dois cantos caem no meio da figura)
+  const flip = (p: Vec3, axis: number) => p.map((c, i) => (i === axis ? -c : c)) as Vec3;
+  const far = near.map((c) => -c) as Vec3;
+  const ends = [0, 1, 2].map((axis) => flip(near, axis));
+  const corners = [...ends, ...[0, 1, 2].map((axis) => flip(far, axis))]
+    .map((p) => project(view, p))
+    .map((q) => ({ q, angle: Math.atan2(Number(q.split(',')[1]), Number(q.split(',')[0])) }))
+    .sort((a, b) => a.angle - b.angle);
+  return {
+    hexagon: `M${corners.map((c) => c.q).join(' L')} Z`,
+    ridges: ends.map((p) => `M${project(view, near)} L${project(view, p)}`).join(' '),
+  };
 }
 
 /** Seta circular ("pode estar virado") deitada no plano do adesivo de centro `c`. */
@@ -124,17 +152,23 @@ export function renderStepFigure(verificador: PredicateId): SVGSVGElement {
   const title = svgEl('title', {});
   title.textContent = label;
   svg.appendChild(title);
+  const { hexagon, ridges } = outline(view);
+  // corpo do cubo: o traço grosso com junção redonda arredonda os cantos; primeiro a borda clara
+  for (const [color, width] of [[RIM, '0.46'], [BODY, '0.34']]) {
+    svg.appendChild(
+      svgEl('path', { class: 'fig-body', d: hexagon, fill: color, stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round' }),
+    );
+  }
   for (const { face, cell, fill } of stickers) {
-    const { n, u, v } = BASIS[face];
     // centro do adesivo: a peça, meio passo para fora (faces em ±1,5)
-    const c = shift(cell, n, 0.5, n, 0);
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(view, shift(c, u, a / 2, v, b / 2)));
+    const c = shift(cell, BASIS[face].n, 0.5, BASIS[face].n, 0);
+    // adesivo menor que a casa, com o traço da própria cor e junção redonda: cantos arredondados
     svg.appendChild(
       svgEl('polygon', {
-        points: corners.join(' '),
+        points: quad(view, face, c, 0.37).join(' '),
         fill: paint(fill),
-        stroke: LINE,
-        'stroke-width': '0.1',
+        stroke: paint(fill),
+        'stroke-width': '0.13',
         'stroke-linejoin': 'round',
         'data-face': face,
         'data-cell': cell.join(','),
@@ -142,6 +176,31 @@ export function renderStepFigure(verificador: PredicateId): SVGSVGElement {
     );
     if (fill === 'mark') svg.appendChild(markPath(view, face, c));
   }
+  // sombra por cima de adesivos e marcas: a cor base deles não muda
+  for (const face of new Set(stickers.map((st) => st.face))) {
+    const middle = BASIS[face].n.map((k) => k * 1.5) as Vec3;
+    svg.appendChild(
+      svgEl('path', {
+        class: 'fig-shade',
+        d: `M${quad(view, face, middle, 1.5).join(' L')} Z`,
+        fill: '#000',
+        'fill-opacity': String(SHADE[face]),
+        'data-face': face,
+      }),
+    );
+  }
+  // arestas da frente iluminadas: o canto do meio "salta" para fora
+  svg.appendChild(
+    svgEl('path', {
+      class: 'fig-ridge',
+      d: ridges,
+      fill: 'none',
+      stroke: '#fff',
+      'stroke-opacity': '0.55',
+      'stroke-width': '0.11',
+      'stroke-linecap': 'round',
+    }),
+  );
   return svg;
 }
 
