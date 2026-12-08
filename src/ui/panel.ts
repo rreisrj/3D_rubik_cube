@@ -24,6 +24,7 @@ import {
   repsText,
   trainMeta,
 } from './panelText';
+import { stepFigureBlock } from './stepFigure';
 import { StepProgress, verifyStep } from './stepProgress';
 
 /** Duração de cada giro na demonstração (câmera lenta). Não mexe na velocidade escolhida pelo usuário. */
@@ -156,7 +157,9 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): () => void {
       head.append(el('span', 'step-num', String(i + 1)), el('h3', 'step-title', tStep(step, 'titulo')));
       if (step.id === next) head.appendChild(el('span', 'badge next', t('badge.next')));
       li.appendChild(head);
-      li.appendChild(el('p', 'objective', tStep(step, 'objetivo')));
+      const goal = el('div', 'step-goal');
+      goal.append(el('p', 'objective', tStep(step, 'objetivo')), stepFigureBlock(step.verificador));
+      li.appendChild(goal);
       const det = el('details', 'dica');
       det.appendChild(el('summary', '', t('step.hint')));
       // uma linha por parágrafo; os rótulos dos blocos ("Como segurar"...) em negrito

@@ -26,6 +26,7 @@ npm run preview  # serve o dist/ já gerado, para conferir o build de produção
 - **Painel de passos**:
   - seletor de método por dificuldade (Médio e Difícil aparecem como "em breve");
   - os 7 passos do Fácil, com objetivo e dica;
+  - uma figura "como deve ficar" em cada passo, em perspectiva (passos 1 a 3 vistos por baixo, 4 a 7 por cima): o que o passo ainda não exige fica cinza, e no passo 6 a marca ↻ indica canto no lugar que ainda pode estar virado;
   - marca manual de "feito", guardada no navegador; o primeiro passo não feito aparece como "próximo";
   - botão **Verificar passo**, que confere o seu cubo, mesmo durante uma aula (vale com o cubo girado);
   - botão **Ver exemplo** em cada passo: mostra a solução do passo num cubo de demonstração e volta sozinho ao seu cubo. Se uma aula estiver aberta, ela é encerrada.

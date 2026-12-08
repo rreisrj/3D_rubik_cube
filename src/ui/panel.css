@@ -40,7 +40,20 @@
   font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.12);
 }
 .step-title { margin: 0; font-size: 15px; }
-.objective { margin: 6px 0; }
+.step-goal { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0; }
+.objective { flex: 1; min-width: 0; margin: 0; }
+.step-figure { flex: none; width: 124px; margin: 0; text-align: center; }
+.fig-cube { display: block; width: 100%; height: auto; }
+.step-figure figcaption { margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--muted); }
+.fig-view, .fig-note { display: block; }
+.fig-note { margin-top: 2px; }
+/* tela estreita: a figura vai abaixo do objetivo, com a legenda ao lado para o cartão não crescer demais */
+@media (max-width: 600px) {
+  .step-goal { flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 0; }
+  .step-figure { display: flex; align-items: center; justify-content: center; gap: 12px; width: auto; text-align: left; }
+  .fig-cube { flex: none; width: 110px; }
+  .step-figure figcaption { min-width: 0; max-width: 140px; margin: 0; }
+}
 .dica summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .dica p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .dica p.dica-step { margin-top: 2px; padding-left: 12px; }
