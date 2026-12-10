@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { formatAlgorithm, parseAlgorithm } from '../src/cube/notation';
 import { PREDICATES } from '../src/cube/predicates';
-import { applyAlgorithm, createSolved } from '../src/cube/state';
+import { applyAlgorithm, createSolved, isSolved } from '../src/cube/state';
 import { FACIL } from '../src/methods/facil';
 import { exemploDoPasso } from '../src/methods/exemplo';
 import { tStep } from '../src/i18n/methods';
@@ -19,12 +19,22 @@ describe('exemploDoPasso (dados do "Ver exemplo")', () => {
     });
   });
 
+  // o exemplo mostra SÓ a fase: ao terminar, o passo seguinte ainda está por fazer
+  FACIL.passos.slice(0, -1).forEach((step, i) => {
+    it(`passo ${i + 1}: o exemplo termina na fase, sem resolver o cubo inteiro`, () => {
+      const { preparo, solucao } = exemploDoPasso(step);
+      const fim = applyAlgorithm(applyAlgorithm(createSolved(), preparo), solucao);
+      expect(PREDICATES[FACIL.passos[i + 1].verificador](fim)).toBe(false);
+      expect(isSolved(fim)).toBe(false);
+    });
+  });
+
   it('passo 1 (Cruz branca) usa o exemplo escrito à mão: 3 a 8 jogadas de face, fixado aqui', () => {
     const step = FACIL.passos[0];
     expect(step.algoritmos).toHaveLength(0);
     expect(step.exemplo).toEqual({ preparo: 'F2 R2 U', solucao: "U' R2 F2" });
     const { preparo, solucao } = exemploDoPasso(step);
-    expect(formatAlgorithm(preparo)).toBe('F2 R2 U');
+    expect(formatAlgorithm(preparo).endsWith('F2 R2 U')).toBe(true);
     expect(formatAlgorithm(solucao)).toBe("U' R2 F2");
     for (const m of [...preparo, ...solucao]) expect('UDLRFB').toContain(m.face);
     expect(solucao.length).toBeGreaterThanOrEqual(3);
@@ -58,7 +68,8 @@ describe('exemploDoPasso (dados do "Ver exemplo")', () => {
     expect(step.exemplo).toBeUndefined();
     const alg = step.algoritmos[0];
     const { preparo, solucao } = exemploDoPasso(step);
-    expect(preparo).toEqual(parseAlgorithm(alg.setup));
+    const setup = parseAlgorithm(alg.setup);
+    expect(preparo.slice(-setup.length)).toEqual(setup);
     expect(solucao).toEqual(demoSteps(alg));
     expect(solucao).toHaveLength(12); // R U R' U' ×3
   });
