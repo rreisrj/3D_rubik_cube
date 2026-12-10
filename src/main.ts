@@ -8,13 +8,19 @@ import { mountPanel } from './ui/panel';
 import { switchLanguage } from './ui/langSwitch';
 import { SoundEngine, unlockOnFirstGesture, wireSound } from './audio/sound';
 import { StepProgress } from './ui/stepProgress';
+import { SavedCube } from './savedCube';
 import { initLang, onLangChange, t } from './i18n';
 
 // idioma antes de montar qualquer texto (preferência salva ou idioma do navegador)
 initLang();
 const view = new CubeView(document.getElementById('app')!);
 const controller = new Controller(view);
-attachDrag(view, (m) => controller.userMove(m), () => controller.inLesson && controller.inputLocked);
+attachDrag(
+  view,
+  (m) => controller.userMove(m),
+  () => controller.inLesson && controller.inputLocked,
+  () => controller.cubeTap,
+);
 attachKeys(document, (m) => controller.userMove(m));
 
 // som: só começa no primeiro gesto; sem Web Audio fica mudo sem erro
@@ -26,11 +32,13 @@ const algIds = METHODS.filter((m) => m.disponivel).flatMap((m) => m.passos.flatM
 const decorar = new Decorar(algIds);
 // criado uma vez: sem localStorage a marca "Feito" vive só aqui e sobrevive à remontagem por troca de idioma
 const progress = new StepProgress();
+// uma posição salva; também uma vez só, pelo mesmo motivo
+const saved = new SavedCube();
 
 // HUD e painel só desenham; o estado do usuário (cubo, contador, timer, progresso, Decorar) vive fora deles.
 // Trocar de idioma é descartar os dois e montar de novo.
 function mountApp(): () => void {
-  const disposeHud = mountHud(document.getElementById('stage')!, controller, { sound });
+  const disposeHud = mountHud(document.getElementById('stage')!, controller, { sound, saved });
   const disposePanel = mountPanel(document.getElementById('panel')!, { controller, view, decorar, methods: METHODS, now: () => Date.now(), sound, progress });
   return () => {
     disposePanel();

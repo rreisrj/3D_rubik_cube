@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { formatTime, mountHud } from '../src/ui/hud';
 import { initLang, setLang, getLang, type Lang } from '../src/i18n';
-import { createSolved } from '../src/cube/state';
+import { applyAlgorithm, createSolved, statesEqual } from '../src/cube/state';
+import { parseAlgorithm } from '../src/cube/notation';
+import { SavedCube } from '../src/savedCube';
 import type { Controller } from '../src/controller';
 import { FakeEl, installFakeDom } from './helpers/fakeDom';
 
@@ -181,5 +183,57 @@ describe('velocidade e remontagem', () => {
     const root2 = new FakeEl('div');
     mountHud(root2 as unknown as HTMLElement, ctl as unknown as Controller);
     expect(root2.find((e) => e.tagName === 'select')!.value).toBe('600');
+  });
+});
+
+describe('Salvar posição / Voltar à salva', () => {
+  const setup = (lang: Lang) => {
+    setLang(lang);
+    const root = new FakeEl('div');
+    const ctl = { ...fakeController(), restore: vi.fn(), session: { history: [] as unknown[], state: createSolved(), moveCount: 4 } };
+    const saved = new SavedCube(null);
+    const dispose = mountHud(root as unknown as HTMLElement, ctl as unknown as Controller, { saved });
+    return { root, ctl, saved, dispose, save: root.byClass('save')[0], back: root.byClass('restore')[0] };
+  };
+
+  it('nomes completos em aria-label/title nos dois idiomas; Voltar desabilitado sem nada salvo', () => {
+    const pt = setup('pt');
+    expect([pt.save, pt.back].map((b) => b.getAttribute('aria-label'))).toEqual(['Salvar posição', 'Voltar à salva']);
+    expect([pt.save, pt.back].map((b) => b.title)).toEqual(['Salvar posição', 'Voltar à salva']);
+    expect(pt.back.disabled).toBe(true);
+    const en = setup('en');
+    expect([en.save, en.back].map((b) => b.getAttribute('aria-label'))).toEqual(['Save position', 'Back to saved']);
+  });
+
+  it('Salvar guarda o cubo do usuário (não o da aula), habilita Voltar e avisa por um instante', () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup('pt');
+      const lesson = applyAlgorithm(createSolved(), parseAlgorithm('R'));
+      s.ctl.state = lesson;
+      s.ctl.inLesson = true;
+      s.save.click();
+      expect(statesEqual(s.saved.get()!.state, s.ctl.session.state)).toBe(true);
+      expect(s.saved.get()!.moveCount).toBe(4);
+      expect(s.back.disabled).toBe(false);
+      const live = s.root.find((e) => e.getAttribute('aria-live') === 'polite')!;
+      expect(live.textContent).toBe('Posição salva');
+      expect(s.save.classList.contains('done')).toBe(true);
+      vi.advanceTimersByTime(2000);
+      expect(live.textContent).toBe('');
+      expect(s.save.classList.contains('done')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Voltar à salva restaura o cubo e o contador guardados', () => {
+    const s = setup('pt');
+    s.back.click();
+    expect(s.ctl.restore).not.toHaveBeenCalled();
+    s.save.click();
+    s.back.click();
+    expect(s.ctl.restore).toHaveBeenCalledWith(s.saved.get()!.state, 4);
+    s.dispose();
   });
 });

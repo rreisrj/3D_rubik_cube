@@ -75,8 +75,17 @@ export function moveFromDrag(
   return { face: FACE_OF_AXIS[kAxis][layer === 1 ? 1 : 0], turns: clockwise ? 1 : 3 };
 }
 
-/** Liga o arrasto (mouse/toque) sobre o cubo; arrastar o fundo continua girando a câmera. */
-export function attachDrag(view: DragView, onMove: (m: Move) => void, isLocked: () => boolean = () => false): () => void {
+/**
+ * Liga o arrasto (mouse/toque) sobre o cubo; arrastar o fundo continua girando a câmera.
+ * `cubeTap` devolvendo uma função (cubo travado no "Ver exemplo"): o arrasto que começa no cubo também gira a
+ * câmera, e apertar e soltar no cubo sem passar do limiar chama essa função.
+ */
+export function attachDrag(
+  view: DragView,
+  onMove: (m: Move) => void,
+  isLocked: () => boolean = () => false,
+  cubeTap: () => (() => void) | null = () => null,
+): () => void {
   const canvas = view.canvas;
   const prevTouchAction = canvas.style.touchAction;
   canvas.style.touchAction = 'none';
@@ -89,21 +98,39 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void, isLocked: 
     normal: Vec3;
     consumed: boolean;
   } | null = null;
+  /** Possível toque no cubo (modo `cubeTap`); a órbita segue ligada. */
+  let tapping: { id: number; x: number; y: number; fn: () => void; moved: boolean } | null = null;
+
+  const trackTap = (e: PointerEvent): void => {
+    if (tapping && e.pointerId === tapping.id && Math.hypot(e.clientX - tapping.x, e.clientY - tapping.y) >= DRAG_MIN_PX)
+      tapping.moved = true;
+  };
 
   // entrada travada (aula em demonstração): o destaque sugeriria uma interação que a jogada rejeitaria
   const hover = (cell: Vec3 | null) => view.setHover?.(cell && isLocked() ? null : cell);
 
   const finish = () => {
     active = null;
+    tapping = null;
     hover(null);
     view.setOrbitEnabled(true);
   };
 
   const onDown = (e: PointerEvent) => {
+    if (tapping) {
+      if (e.pointerId !== tapping.id) tapping.moved = true; // segundo dedo: é zoom, não toque
+      return;
+    }
     if (active || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const hit = view.pick(e.clientX, e.clientY);
     if (!hit) {
       hover(null); // fundo: órbita da câmera
+      return;
+    }
+    const fn = cubeTap();
+    if (fn) {
+      hover(null);
+      tapping = { id: e.pointerId, x: e.clientX, y: e.clientY, fn, moved: false };
       return;
     }
     hover(hit.pos); // a peça agarrada fica acesa durante o arrasto
@@ -143,6 +170,10 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void, isLocked: 
   };
 
   const onMovePtr = (e: PointerEvent) => {
+    if (tapping) {
+      trackTap(e);
+      return;
+    }
     if (active) {
       if (e.pointerId === active.id) decide(e);
       return;
@@ -157,11 +188,21 @@ export function attachDrag(view: DragView, onMove: (m: Move) => void, isLocked: 
     hover(null);
   };
   const onUp = (e: PointerEvent) => {
+    if (tapping) {
+      if (e.pointerId !== tapping.id) return;
+      trackTap(e);
+      const { fn, moved } = tapping;
+      tapping = null;
+      // a aula pode ter mudado entre apertar e soltar: só vale o toque da mesma aula, solto sobre o cubo
+      if (!moved && cubeTap() === fn && view.pick(e.clientX, e.clientY)) fn();
+      return;
+    }
     if (!active || e.pointerId !== active.id) return;
     decide(e);
     finish(); // solto sem arrasto suficiente: nada gira
   };
   const onCancel = (e: PointerEvent) => {
+    if (tapping && e.pointerId === tapping.id) tapping = null;
     if (active && e.pointerId === active.id) finish();
   };
 

@@ -17,7 +17,7 @@ export function scrambleMoveMs(n: number): number {
   return Math.max(60, Math.min(140, Math.round(2400 / Math.max(1, n))));
 }
 
-export type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'solved' | 'lesson';
+export type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'restore' | 'solved' | 'lesson';
 
 /** Ganchos de uma aula (Demonstrar/Praticar/Decorar). */
 export interface LessonHooks {
@@ -25,8 +25,10 @@ export interface LessonHooks {
   onMove?(m: Move): void;
   /** Jogada desfeita no cubo da aula (pelo usuário ou por `onMove`). */
   onUndo?(m: Move): void;
-  /** A aula terminou (`exitLesson`, ou embaralhar/resetar durante a aula). */
+  /** A aula terminou (`exitLesson`, ou embaralhar/resetar/restaurar durante a aula). */
   onExit?(): void;
+  /** Toque (sem arrasto) no cubo da aula travada. Com ele, o arrasto sobre o cubo gira a câmera. */
+  onCubeTap?(): void;
 }
 
 interface Lesson {
@@ -53,8 +55,8 @@ interface Lesson {
  * MODO AULA (Demonstrar, Praticar, Decorar): `enterLesson(start)` mostra um cubo separado
  * (`lesson.session`) e deixa a partida livre (`session`) INTOCADA: as jogadas da aula não contam no
  * contador, não armam nem param o timer, e um timer em curso fica congelado durante a aula.
- * `exitLesson()` volta a mostrar o cubo livre exatamente como estava. Embaralhar/resetar durante a aula
- * saem dela antes. `inputLocked` ignora jogadas e desfazer do usuário (usado enquanto a demonstração toca);
+ * `exitLesson()` volta a mostrar o cubo livre exatamente como estava. Embaralhar/resetar/restaurar durante a
+ * aula saem dela antes. `inputLocked` ignora jogadas e desfazer do usuário (usado enquanto a demonstração toca);
  * `lessonMove` é a entrada do player da demonstração (anima com duração própria, sem ganchos).
  */
 export class Controller {
@@ -85,6 +87,11 @@ export class Controller {
 
   get inLesson(): boolean {
     return this.lesson !== null;
+  }
+
+  /** Função de toque no cubo da aula atual (mesma referência enquanto a aula não muda), ou null. */
+  get cubeTap(): (() => void) | null {
+    return this.lesson?.hooks.onCubeTap ?? null;
   }
 
   /** Contador de jogadas da partida livre (a aula não conta). */
@@ -166,6 +173,20 @@ export class Controller {
     this.wasSolved = true;
     this.emit();
     this.onEvent('reset');
+  }
+
+  /**
+   * Volta à posição salva: cubo e contador instantâneos, Desfazer vazio, timer zerado e armado como depois de
+   * embaralhar.
+   */
+  restore(state: CubeState, moveCount: number): void {
+    this.leaveLessonSilently();
+    this.session.load(state, moveCount);
+    this.clearTimer(true);
+    this.view.setState(this.session.state);
+    this.wasSolved = isSolved(this.session.state);
+    this.emit();
+    this.onEvent('restore');
   }
 
   scramble(n = 20): void {

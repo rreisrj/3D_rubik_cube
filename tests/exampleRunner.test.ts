@@ -40,25 +40,6 @@ class FakeView implements ViewLike {
   }
 }
 
-/** Temporizador falso: `fire()` roda os pendentes. */
-class FakeTimers {
-  next = 1;
-  timers = new Map<number, { fn: () => void; ms: number }>();
-  setTimer = ((fn: () => void, ms?: number) => {
-    const id = this.next++;
-    this.timers.set(id, { fn, ms: ms ?? 0 });
-    return id;
-  }) as unknown as typeof setTimeout;
-  clearTimer = ((id: number) => {
-    this.timers.delete(id);
-  }) as unknown as typeof clearTimeout;
-  fire() {
-    const all = [...this.timers.entries()];
-    this.timers.clear();
-    for (const [, t] of all) t.fn();
-  }
-}
-
 const STEP = FACIL.passos[0]; // Cruz branca: solução de 3 jogadas
 const STEP2 = FACIL.passos[3]; // Cruz amarela: 6 jogadas
 
@@ -67,15 +48,11 @@ function mk() {
   t = 1000;
   const view = new FakeView();
   const ctl = new Controller(view, () => t);
-  const timers = new FakeTimers();
   const runner = new ExampleRunner(ctl, {
     onMoveDone: (fn) => view.addMoveListener(fn),
-    setTimer: timers.setTimer,
-    clearTimer: timers.clearTimer,
-    lingerMs: 900,
     durationMs: 750,
   });
-  return { view, ctl, timers, runner };
+  return { view, ctl, runner };
 }
 
 /** Termina todas as jogadas que o exemplo for enfileirando. */
@@ -87,8 +64,8 @@ function playAll(view: FakeView) {
 }
 
 describe('ExampleRunner ("Ver exemplo")', () => {
-  it('toca o exemplo num cubo de aula e volta ao cubo do usuário intocado (estado, jogadas, cronômetro)', () => {
-    const { view, ctl, timers, runner } = mk();
+  it('toca o exemplo num cubo de aula e, ao sair, o cubo do usuário volta intocado (estado, jogadas, cronômetro)', () => {
+    const { view, ctl, runner } = mk();
     ctl.loadScrambled(parseAlgorithm("R U F2 L' D B"));
     ctl.userMove({ face: 'R', turns: 1 }); // arma e inicia o cronômetro
     t += 5000;
@@ -107,11 +84,7 @@ describe('ExampleRunner ("Ver exemplo")', () => {
     playAll(view);
     expect(view.enqueued.map((p) => p.m)).toEqual(solucao);
     expect(view.enqueued.every((p) => p.ms === 750)).toBe(true);
-    expect(ctl.inLesson).toBe(true); // ainda no "linger"
-    expect([...timers.timers.values()].map((x) => x.ms)).toEqual([900]);
-
-    t += 900;
-    timers.fire();
+    runner.stop();
     expect(ctl.inLesson).toBe(false);
     expect(ctl.inputLocked).toBe(false);
     expect(ctl.session.state).toBe(before);
@@ -130,12 +103,12 @@ describe('ExampleRunner ("Ver exemplo")', () => {
   });
 
   it('avisa o progresso (índice e status) e chama onExit uma vez ao terminar', () => {
-    const { view, timers, runner } = mk();
+    const { view, runner } = mk();
     const progress: [number, DemoStatus][] = [];
     const onExit = vi.fn();
     runner.start(STEP, { onExit, onProgress: (i, s) => progress.push([i, s]) });
     playAll(view);
-    timers.fire();
+    runner.stop();
     expect(progress[0]).toEqual([0, 'playing']);
     expect(progress.some(([, s]) => s === 'done')).toBe(true);
     expect(progress.filter(([, s]) => s === 'playing').map(([i]) => i)).toEqual([0, 1, 2]);
@@ -155,8 +128,55 @@ describe('ExampleRunner ("Ver exemplo")', () => {
     expect(ctl.inLesson).toBe(true);
   });
 
-  it('stop() no meio sai da aula e cancela o linger', () => {
-    const { ctl, view, timers, runner } = mk();
+  it('ao terminar, o cubo do exemplo fica na tela, sem temporizador, até o usuário sair', () => {
+    vi.useFakeTimers();
+    try {
+      const { ctl, view, runner } = mk();
+      const onExit = vi.fn();
+      runner.start(STEP, { onExit });
+      playAll(view);
+      const shown = view.state;
+      const n = view.setStates.length;
+      vi.advanceTimersByTime(60_000);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(ctl.inLesson).toBe(true);
+      expect(ctl.inputLocked).toBe(true);
+      expect(runner.active).toBe(true);
+      expect(view.state).toBe(shown);
+      expect(view.setStates).toHaveLength(n);
+      expect(onExit).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('o toque no cubo (gancho da aula) volta ao cubo do usuário, depois de terminar ou no meio', () => {
+    for (const finish of [true, false]) {
+      const { ctl, view, runner } = mk();
+      const onExit = vi.fn();
+      expect(ctl.cubeTap).toBeNull();
+      runner.start(STEP2, { onExit });
+      if (finish) playAll(view);
+      else view.finishOne();
+      const tap = ctl.cubeTap;
+      expect(tap).not.toBeNull();
+      tap!();
+      expect(ctl.inLesson).toBe(false);
+      expect(ctl.cubeTap).toBeNull();
+      expect(runner.active).toBe(false);
+      expect(onExit).toHaveBeenCalledTimes(1);
+      expect(view.state).toBe(ctl.session.state);
+    }
+  });
+
+  it('outras aulas não têm toque no cubo', () => {
+    const { ctl } = mk();
+    ctl.enterLesson(createSolved(), { onMove: () => {} });
+    expect(ctl.cubeTap).toBeNull();
+  });
+
+  it('stop() no meio sai da aula', () => {
+    const { ctl, view, runner } = mk();
     const onExit = vi.fn();
     runner.start(STEP2, { onExit });
     view.finishOne();
@@ -165,17 +185,6 @@ describe('ExampleRunner ("Ver exemplo")', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
     view.finishOne(); // callbacks atrasados não tocam nada
     expect(view.pending).toHaveLength(0);
-    expect(timers.timers.size).toBe(0);
-  });
-
-  it('stop() durante o linger cancela o temporizador', () => {
-    const { ctl, view, timers, runner } = mk();
-    runner.start(STEP);
-    playAll(view);
-    expect(timers.timers.size).toBe(1);
-    runner.stop();
-    expect(timers.timers.size).toBe(0);
-    expect(ctl.inLesson).toBe(false);
   });
 
   it('pause() deixa o movimento em curso terminar e não enfileira o próximo; resume() continua', () => {
@@ -192,7 +201,7 @@ describe('ExampleRunner ("Ver exemplo")', () => {
   });
 
   it('sair por fora (embaralhar durante o exemplo) limpa o exemplo sem sair de novo', () => {
-    const { ctl, view, timers, runner } = mk();
+    const { ctl, view, runner } = mk();
     const onExit = vi.fn();
     runner.start(STEP, { onExit });
     ctl.scramble(5);
@@ -200,11 +209,10 @@ describe('ExampleRunner ("Ver exemplo")', () => {
     view.pending = [];
     for (const fn of view.listeners) fn({ face: 'R', turns: 1 });
     expect(ctl.inLesson).toBe(false);
-    expect(timers.timers.size).toBe(0);
   });
 
   it('start duas vezes seguidas não duplica a saída', () => {
-    const { ctl, view, timers, runner } = mk();
+    const { ctl, view, runner } = mk();
     const exit1 = vi.fn();
     const exit2 = vi.fn();
     runner.start(STEP, { onExit: exit1 });
@@ -215,30 +223,27 @@ describe('ExampleRunner ("Ver exemplo")', () => {
     expect(exit2).not.toHaveBeenCalled();
     playAll(view);
     expect(view.enqueued.map((p) => p.m)).toEqual(exemploDoPasso(STEP2).solucao);
-    expect(timers.timers.size).toBe(1);
-    timers.fire();
+    runner.stop();
     expect(ctl.inLesson).toBe(false);
     expect(exit1).toHaveBeenCalledTimes(1);
     expect(exit2).toHaveBeenCalledTimes(1);
   });
 
-  it('dispose() cancela temporizador e ouvinte (e sai do exemplo em curso)', () => {
-    const { ctl, view, timers, runner } = mk();
+  it('dispose() cancela o ouvinte (e sai do exemplo em curso)', () => {
+    const { ctl, view, runner } = mk();
     runner.start(STEP);
     playAll(view);
     expect(view.listeners.size).toBe(1);
     runner.dispose();
     expect(view.listeners.size).toBe(0);
-    expect(timers.timers.size).toBe(0);
     expect(ctl.inLesson).toBe(false);
   });
 
   it('o ouvinte de fim de jogada é registrado uma vez só, por mais exemplos que toque', () => {
-    const { view, timers, runner } = mk();
+    const { view, runner } = mk();
     runner.start(STEP);
     runner.start(STEP2);
     playAll(view);
-    timers.fire();
     runner.start(STEP);
     expect(view.listeners.size).toBe(1);
   });

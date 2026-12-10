@@ -29,6 +29,13 @@ export class Session {
     this.moveCount = 0;
   }
 
+  /** Parte de uma posição guardada: sem histórico (nada a desfazer), com o contador dela. */
+  load(state: CubeState, moveCount: number): void {
+    this.state = state;
+    this.history = [];
+    this.moveCount = moveCount;
+  }
+
   /** Embaralha a partir do cubo resolvido. Não conta como jogada do usuário. */
   scramble(n = 20, rng?: () => number): Move[] {
     let moves = makeScramble(n, rng);

@@ -444,3 +444,95 @@ describe('attachKeys (alvo falso, sem DOM)', () => {
     expect(got).toHaveLength(2);
   });
 });
+
+describe('attachDrag: toque no cubo ("Ver exemplo")', () => {
+  const setup = () => {
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    (canvas as { style: Partial<CSSStyleDeclaration> }).style = { touchAction: 'auto' };
+    let captures = 0;
+    (canvas as unknown as { setPointerCapture: () => void }).setPointerCapture = () => void captures++;
+    const state = { hit: true, tapOn: true, taps: 0 };
+    const orbit: boolean[] = [];
+    const view = {
+      canvas,
+      pick: () => (state.hit ? { face: 'F' as Face, pos: [0, 1, 1] as Vec3, worldNormal: [0, 0, 1] as Vec3 } : null),
+      setOrbitEnabled: (e: boolean) => orbit.push(e),
+      worldDirToScreen: (d: Vec3): [number, number] => [d[0] * 100, -d[1] * 100],
+    };
+    const moves: Move[] = [];
+    const tap = () => void state.taps++;
+    attachDrag(view, (m) => moves.push(m), () => state.tapOn, () => (state.tapOn ? tap : null));
+    const fire = (type: string, x: number, y: number, pointerId = 1, button = 0) =>
+      canvas.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: 'mouse', button, buttons: 0, clientX: x, clientY: y }));
+    return { state, orbit, moves, fire, captures: () => captures };
+  };
+
+  it('apertar e soltar no cubo sem passar de 12px chama o toque; a órbita não é desligada', () => {
+    const s = setup();
+    s.fire('pointerdown', 100, 100);
+    s.fire('pointermove', 108, 104);
+    s.fire('pointerup', 108, 104);
+    expect(s.state.taps).toBe(1);
+    expect(s.orbit).not.toContain(false);
+    expect(s.moves).toEqual([]);
+  });
+  it('arrastar a partir do cubo orbita a câmera: não é toque nem jogada, mesmo voltando ao ponto inicial', () => {
+    const s = setup();
+    s.fire('pointerdown', 100, 100);
+    s.fire('pointermove', 160, 100);
+    s.fire('pointermove', 101, 100);
+    s.fire('pointerup', 101, 100);
+    expect(s.state.taps).toBe(0);
+    expect(s.orbit).not.toContain(false);
+    expect(s.moves).toEqual([]);
+  });
+  it('soltar longe sem pointermove intermediário não é toque', () => {
+    const s = setup();
+    s.fire('pointerdown', 100, 100);
+    s.fire('pointerup', 130, 100);
+    expect(s.state.taps).toBe(0);
+  });
+  it('soltar fora do cubo, apertar no fundo, cancelar e botão direito não chamam o toque', () => {
+    const s = setup();
+    s.fire('pointerdown', 100, 100);
+    s.state.hit = false;
+    s.fire('pointerup', 104, 100);
+    s.fire('pointerdown', 100, 100);
+    s.state.hit = true;
+    s.fire('pointerup', 100, 100);
+    s.fire('pointerdown', 100, 100);
+    s.fire('pointercancel', 100, 100);
+    s.fire('pointerup', 100, 100);
+    s.fire('pointerdown', 100, 100, 1, 2);
+    s.fire('pointerup', 100, 100, 1, 2);
+    expect(s.state.taps).toBe(0);
+  });
+  it('segundo dedo (pinça de zoom) anula o toque', () => {
+    const s = setup();
+    s.fire('pointerdown', 100, 100, 1);
+    s.fire('pointerdown', 140, 100, 2);
+    s.fire('pointerup', 140, 100, 2);
+    s.fire('pointerup', 100, 100, 1);
+    expect(s.state.taps).toBe(0);
+    s.fire('pointerdown', 100, 100, 1); // o próximo gesto volta a valer
+    s.fire('pointerup', 100, 100, 1);
+    expect(s.state.taps).toBe(1);
+  });
+  it('se a aula mudou entre apertar e soltar, o toque antigo não vale', () => {
+    const s = setup();
+    s.fire('pointerdown', 100, 100);
+    s.state.tapOn = false;
+    s.fire('pointerup', 100, 100);
+    expect(s.state.taps).toBe(0);
+  });
+  it('sem modo de toque, o arrasto sobre o cubo segue como antes', () => {
+    const s = setup();
+    s.state.tapOn = false;
+    s.fire('pointerdown', 100, 100);
+    s.fire('pointermove', 112, 100);
+    s.fire('pointerup', 112, 100);
+    expect(s.orbit).toEqual([false, true]);
+    expect(s.moves).toHaveLength(1);
+    expect(s.state.taps).toBe(0);
+  });
+});

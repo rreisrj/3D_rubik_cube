@@ -26,7 +26,7 @@ describe('playbackStatus', () => {
     expect(playbackStatus('demo', 'paused', 1, moves)).toBe('Pausado.');
     expect(playbackStatus('demo', 'done', 2, moves)).toBe('Demonstração concluída. Use Repetir para ver de novo.');
     expect(playbackStatus('demo', 'stopped', 2, moves)).toBe('Demonstração parada.');
-    expect(playbackStatus('example', 'done', 2, moves)).toBe('Exemplo concluído. Voltando ao seu cubo…');
+    expect(playbackStatus('example', 'done', 2, moves)).toBe('Exemplo concluído. Arraste para olhar em volta; clique no cubo ou em “Voltar ao meu cubo” para voltar.');
     expect(playbackStatus('example', 'stopped', 2, moves)).toBe('Exemplo parado.');
   });
   it('en', () => {
@@ -35,7 +35,7 @@ describe('playbackStatus', () => {
     expect(playbackStatus('demo', 'paused', 1, moves)).toBe('Paused.');
     expect(playbackStatus('demo', 'done', 2, moves)).toBe('Demonstration finished. Use Replay to watch again.');
     expect(playbackStatus('demo', 'stopped', 2, moves)).toBe('Demonstration stopped.');
-    expect(playbackStatus('example', 'done', 2, moves)).toBe('Example finished. Returning to your cube…');
+    expect(playbackStatus('example', 'done', 2, moves)).toBe('Example finished. Drag to look around; click the cube or “Back to my cube” to go back.');
     expect(playbackStatus('example', 'stopped', 2, moves)).toBe('Example stopped.');
   });
 });

@@ -1,4 +1,4 @@
-.hud { position: absolute; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e8eefc; }
+.hud { container-type: inline-size; position: absolute; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e8eefc; }
 .card {
   pointer-events: auto; background: rgba(20, 32, 66, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 18px; padding: 14px 16px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -41,6 +41,15 @@
 .toolbar button.primary { background: #3b6df0; border-color: #3b6df0; }
 .toolbar label { font-size: 10px; letter-spacing: 0.14em; opacity: 0.7; display: flex; align-items: center; gap: 6px; }
 .toolbar option { color: #111; }
+/* Salvar / Voltar à salva: rótulos empilhados na mesma célula; o aviso "Salvo" não muda a largura */
+.toolbar button.save, .toolbar button.restore { display: inline-grid; align-items: center; justify-items: center; white-space: nowrap; }
+.toolbar button.save > span, .toolbar button.restore > span { grid-area: 1 / 1; }
+.toolbar .l-short, .toolbar .l-ok { visibility: hidden; }
+.toolbar .slot { display: contents; }
+.toolbar button.save.done .l-full, .toolbar button.save.done .l-short { visibility: hidden; }
+.toolbar button.save.done .l-ok { visibility: visible; }
+.toolbar button.save.done { border-color: #34c27a; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .toolbar button.sound { display: inline-flex; align-items: center; gap: 6px; }
 .toolbar button.sound.on { border-color: rgba(157, 184, 255, 0.55); }
 .toolbar button.sound:not(.on) { opacity: 0.75; }
@@ -71,6 +80,14 @@
 @media (max-width: 900px), (pointer: coarse) {
   .key-hint { display: none; } /* teclado quase não existe no toque; a dica fica no title */
 }
+/* palco estreito (painel ao lado ou tablet): rótulos curtos e barra mais justa, para os botões não abrirem outra linha */
+@container (max-width: 860px) {
+  .toolbar { gap: 6px; }
+  .toolbar button, .toolbar select { padding: 8px 9px; }
+  .toolbar label { font-size: 0; gap: 0; } /* o texto "VELOCIDADE" segue como nome acessível do select */
+  .toolbar .l-full { display: none; }
+  .toolbar .l-short { visibility: visible; }
+}
 .net-card { position: absolute; top: 16px; right: 16px; }
 .net-title { font-size: 10px; letter-spacing: 0.16em; opacity: 0.7; margin-bottom: 8px; }
 .net-grid { display: grid; grid-template-columns: repeat(12, 14px); grid-template-rows: repeat(9, 14px); gap: 2px; }
@@ -92,7 +109,8 @@
   .lang { grid-column: 2; grid-row: 2; }
   .stat-value { font-size: 16px; }
   .chip { margin-top: 4px; font-size: 10px; }
-  .toolbar { bottom: 10px; gap: 6px; padding: 6px 8px; flex-wrap: nowrap; border-radius: 14px; }
+  /* largura fixa: os botões flutuantes ficam na borda do palco, longe do cubo, qualquer que seja o idioma */
+  .toolbar { box-sizing: border-box; width: calc(100% - 20px); bottom: 10px; gap: 6px; padding: 6px 8px; flex-wrap: nowrap; border-radius: 14px; }
   .toolbar button, .toolbar select { font-size: 13px; padding: 6px 9px; border-radius: 10px; }
   .toolbar label { font-size: 0; gap: 0; } /* o texto "VELOCIDADE" segue como nome acessível do select */
   /* só o ícone na barra estreita; "Som" continua como nome acessível */
@@ -108,6 +126,12 @@
   .legend-list { left: 0; transform: none; max-width: calc(100vw - 20px); grid-template-columns: 1fr; gap: 2px; }
   .legend-row { display: grid; grid-template-columns: 1fr; gap: 2px; margin-bottom: 4px; }
   .legend-row kbd { justify-self: start; }
+  /* Salvar e À salva empilhados acima do Som: ali o cubo não chega (no meio da faixa ele chegaria) */
+  .toolbar .slot { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: absolute; right: 0; bottom: calc(100% + 60px); }
+  .toolbar .slot button {
+    width: 44px; min-height: 44px; padding: 2px; font-size: 11px; line-height: 1.15; white-space: normal; border-radius: 14px;
+    background: rgba(20, 32, 66, 0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
   .toolbar button.sound {
     position: absolute; right: 0; bottom: calc(100% + 8px); padding: 0; border-radius: 14px;
     background: rgba(20, 32, 66, 0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);

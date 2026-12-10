@@ -5,6 +5,7 @@ import { el } from './dom';
 import { NullSound, type SoundPlayer } from '../audio/sound';
 import { getLang, setLang, t, type Lang, type MessageKey } from '../i18n';
 import { renderLegend } from './legend';
+import { SavedCube } from '../savedCube';
 
 const SPEEDS: { key: MessageKey; ms: number }[] = [
   { key: 'hud.speed.slow', ms: 600 },
@@ -23,7 +24,12 @@ export function formatTime(ms: number): string {
 
 export interface HudDeps {
   sound?: SoundPlayer;
+  /** Posição salva (criada fora do HUD para sobreviver à remontagem por troca de idioma). */
+  saved?: SavedCube;
 }
+
+/** Duração (ms) do aviso de posição salva. */
+const SAVED_FEEDBACK_MS = 1500;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Ícone de alto-falante: com ondas (ligado) ou com um X (mudo). Decorativo; o nome vem do texto "Som". */
@@ -52,6 +58,7 @@ function speakerIcon(): { svg: SVGSVGElement; set: (on: boolean) => void } {
 
 export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {}): () => void {
   const sound = deps.sound ?? NullSound;
+  const saved = deps.saved ?? new SavedCube();
   const hud = el('div', 'hud');
   const cleanups: (() => void)[] = [];
 
@@ -109,6 +116,41 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
   btn(t('hud.scramble'), 'primary', () => ctl.scramble());
   btn(t('hud.reset'), '', () => ctl.reset());
   const undoBtn = btn(t('hud.undo'), '', () => ctl.undo());
+
+  // posição salva: o nome completo vai no aria-label/title; o texto visível encurta em palco estreito
+  const named = (b: HTMLButtonElement, full: MessageKey, short: MessageKey) => {
+    b.append(el('span', 'l-full', t(full)), el('span', 'l-short', t(short)));
+    b.setAttribute('aria-label', t(full));
+    b.title = t(full);
+  };
+  const live = el('span', 'visually-hidden');
+  live.setAttribute('aria-live', 'polite');
+  let feedbackId: ReturnType<typeof setTimeout> | null = null;
+  const clearFeedback = () => {
+    if (feedbackId !== null) clearTimeout(feedbackId);
+    feedbackId = null;
+    live.textContent = '';
+    saveBtn.classList.remove('done');
+  };
+  const saveBtn = btn('', 'save', () => {
+    saved.save(ctl.session.state, ctl.session.moveCount); // sempre o cubo do usuário, nunca o de uma aula
+    clearFeedback();
+    saveBtn.classList.add('done');
+    live.textContent = t('hud.save.done');
+    feedbackId = setTimeout(clearFeedback, SAVED_FEEDBACK_MS);
+    refresh();
+  });
+  named(saveBtn, 'hud.save', 'hud.save.short');
+  saveBtn.appendChild(el('span', 'l-ok', t('hud.save.ok'))); // sobreposto ao rótulo: o botão não muda de largura
+  const restoreBtn = btn('', 'restore', () => {
+    const s = saved.get();
+    if (s) ctl.restore(s.state, s.moveCount);
+  });
+  named(restoreBtn, 'hud.restore', 'hud.restore.short');
+  const slot = el('div', 'slot'); // no celular os dois flutuam juntos acima do Som (ver hud.css)
+  slot.append(saveBtn, restoreBtn);
+  bar.append(slot, live);
+  cleanups.push(clearFeedback);
   const speedLabel = el('label', '', t('hud.speed'));
   const select = el('select');
   for (const s of SPEEDS) {
@@ -163,6 +205,7 @@ export function mountHud(root: HTMLElement, ctl: Controller, deps: HudDeps = {})
     // durante uma aula (Demonstrar/Praticar/Decorar) o contador e o timer mostram a partida livre, congelada
     movesEl.textContent = String(ctl.moveCount);
     undoBtn.disabled = !ctl.canUndo;
+    restoreBtn.disabled = !saved.get();
     const solved = !ctl.inLesson && ctl.isSolved && ctl.session.history.length > 0;
     chip.textContent = t(ctl.inLesson ? 'hud.state.lesson' : solved ? 'hud.state.solved' : ctl.timerStarted ? 'hud.state.playing' : 'hud.state.ready');
     chip.classList.toggle('solved', solved);

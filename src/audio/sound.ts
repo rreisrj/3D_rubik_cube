@@ -381,7 +381,7 @@ export const NullSound: SoundPlayer = {
 
 const SLICES: ReadonlySet<MoveName> = new Set<MoveName>(['M', 'E', 'S']);
 
-type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'solved' | 'lesson';
+type ControllerEvent = 'scramble' | 'undo' | 'reset' | 'restore' | 'solved' | 'lesson';
 
 /**
  * Liga o som à vista e ao controlador:
@@ -423,7 +423,7 @@ export function wireSound(
     if (e === 'undo') undos++;
     else if (e === 'solved') solved = true;
     else {
-      // resetar/embaralhar/entrar ou sair de aula descartam a fila de giros: pendências não valem mais
+      // resetar/restaurar/embaralhar/entrar ou sair de aula descartam a fila de giros: pendências não valem mais
       undos = 0;
       solved = false;
       cancelSolved?.();

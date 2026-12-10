@@ -21,6 +21,7 @@ npm run preview  # serve o dist/ já gerado, para conferir o build de produção
 ## O que dá para fazer
 
 - **Girar camadas arrastando as faces** do cubo, inclusive a **fatia do meio** (arrastar no meio de uma face). Arrastar o fundo gira a câmera. Fatias e giros do cubo inteiro também são animados.
+- **Salvar posição** e **Voltar à salva**: uma posição guardada no navegador; voltar restaura o cubo e o contador, zera o timer e limpa o Desfazer.
 - **Planificação 2D**, sempre sincronizada com o cubo.
 - **Embaralhar, Resetar e Desfazer**, contador de jogadas e timer. O timer começa na primeira jogada de **face ou fatia** depois de embaralhar (giros do cubo inteiro x/y/z não o disparam) e para ao resolver (o chip "Resolvido" aparece mesmo com o cubo girado inteiro: x/y/z, ou fatias e faces que equivalem a um giro). **Embaralhar é animado** (você vê as jogadas acontecerem, e pode jogar por cima), e **Desfazer também anima** a jogada desfeita, inclusive de fatias.
 - **Painel de passos**:
@@ -29,7 +30,7 @@ npm run preview  # serve o dist/ já gerado, para conferir o build de produção
   - uma figura "como deve ficar" em cada passo, em perspectiva (passos 1 a 3 vistos por baixo, 4 a 7 por cima): o que o passo ainda não exige fica cinza, e no passo 6 a marca ↻ indica canto no lugar que ainda pode estar virado;
   - marca manual de "feito", guardada no navegador; o primeiro passo não feito aparece como "próximo";
   - botão **Verificar passo**, que confere o seu cubo, mesmo durante uma aula (vale com o cubo girado);
-  - botão **Ver exemplo** em cada passo: mostra a solução do passo num cubo de demonstração e volta sozinho ao seu cubo. Se uma aula estiver aberta, ela é encerrada.
+  - botão **Ver exemplo** em cada passo: mostra a solução do passo num cubo de demonstração, que fica na tela ao terminar: arraste para olhar em volta e clique no cubo (ou em "Voltar ao meu cubo") para voltar. Se uma aula estiver aberta, ela é encerrada.
 - Para cada algoritmo:
   - **Demonstrar**: monta o estado inicial do passo e executa o algoritmo em câmera lenta, destacando o movimento atual. Tem Pausar/Continuar, Parar e Repetir. A velocidade escolhida no HUD não muda.
   - **Praticar**: monta o estado inicial e confere cada movimento seu, mostrando o próximo esperado. Um movimento errado é desfeito sozinho e conta como erro. No fim aparece "Algoritmo concluído" com o número de erros. Reiniciar começa de novo.
