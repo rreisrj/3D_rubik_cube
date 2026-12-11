@@ -1,0 +1,21 @@
+# docker2: ~/rubik/compose.yaml (o código fica em ~/rubik/src e TAG no .env)
+services:
+  web:
+    build: ./src
+    image: rubik-simulador:${TAG:?defina TAG no .env}
+    restart: unless-stopped
+    ports:
+      - "10.20.0.160:8088:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
